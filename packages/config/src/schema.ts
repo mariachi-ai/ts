@@ -108,6 +108,8 @@ export const AppConfigSchema = z.object({
       model: z.string().optional(),
       /** Tried in order on the primary provider when the model fails. */
       fallbackModels: z.array(z.string()).optional(),
+      /** The most a reply may write unless a session or call says less (`AI_MAX_OUTPUT_TOKENS`, `createAI`'s `maxOutputTokens`). */
+      maxOutputTokens: z.number().int().positive().optional(),
       /** For `AnthropicAdapter`, as the primary or a fallback provider. */
       anthropicApiKey: secret(z.string()).optional(),
       /** USD per 1K tokens, merged over the built-in table. Keys match model ids or their prefixes. */

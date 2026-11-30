@@ -78,6 +78,8 @@ export class SessionManager {
     private readonly onPersistError?: (error: Error, sessionId: string) => void,
     /** Registered tools. A session with `toolNames` gets those; one with neither `tools` nor `toolNames` gets all. */
     private readonly registry?: ToolSource,
+    /** What applies when a session and a call set nothing. */
+    private readonly defaults: { maxOutputTokens?: number } = {},
   ) {}
 
   /** Starts a session in memory and saves it in the background. Prefer `createPersisted` when a store is set. */
@@ -207,7 +209,9 @@ export class SessionManager {
   }
 
   private callConfig(state: SessionState, model: string | undefined, options?: CallOptions): AdapterCallConfig {
-    const maxOutputTokens = this.outputLeft(state);
+    const asked = options?.maxOutputTokens ?? state.config.maxOutputTokens ?? this.defaults.maxOutputTokens;
+    const left = this.outputLeft(state);
+    const maxOutputTokens = asked !== undefined && left !== undefined ? Math.min(asked, left) : (asked ?? left);
     return {
       model,
       tools: this.toolsFor(state),
@@ -276,7 +280,7 @@ export class SessionManager {
     let failure: unknown;
     let prompt = '';
     try {
-      const config = this.callConfig(state, requested, { signal: controller.signal });
+      const config = this.callConfig(state, requested, { ...options, signal: controller.signal });
       prompt = promptText(state.messages);
       if (!this.adapter.stream) {
         const response = await this.adapter.generate(state.messages, config);
