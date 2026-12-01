@@ -28,6 +28,7 @@ only point here.
 - [ai.md](./ai.md): sessions, budgets, cost, provider fallback, streaming
 - [audit.md](./audit.md): append-only log, hash chain verification, retention and export
 - [auth-and-providers.md](./auth-and-providers.md): identity providers, RBAC, API keys, webhook dedup
+- [hosted-auth.md](./hosted-auth.md): sign-in through a hosted GoTrue-compatible service on the app's own origin: proxy, ES256 tokens, users table, signed user events
 - [organizations.md](./organizations.md): organizations, memberships and invitations in your own database
 - [feature-flags.md](./feature-flags.md): tenant overrides, rollouts, caching
 - [storage.md](./storage.md): files on S3 and compatible services, local disk or memory; signed URLs, browser uploads

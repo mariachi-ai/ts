@@ -1,0 +1,29 @@
+---
+"@mariachi/auth-hosted-gotrue": minor
+"@mariachi/core": patch
+---
+
+New: `@mariachi/auth-hosted-gotrue`, sign-in through a hosted, multi-tenant GoTrue-compatible auth
+service that gives each app its own issuer, keys and server key, served on the app's own origin.
+
+- `mountAuthProxy` serves the service at `/auth/v1/*` on the app's server: it adds the server key
+  (in the header the service names, a required setting) and `X-Forwarded-For` / `X-Forwarded-Host`
+  worked out from the connection and the app's trusted proxies, drops whatever the visitor sent in
+  their place, streams bodies both ways, passes redirects and `Set-Cookie` back as the app's own,
+  never follows a redirect, and never forwards `/auth/v1/events` or the admin API.
+- `createHostedAuthVerifier` checks tokens on `@mariachi/auth-oidc`: ES256 only (HS256 and `none`
+  refused before any key is read), a `kid` from the issuer's JWKS (read once more for an unknown
+  one, then refused), `iss`, `aud`, `exp`, `nbf`.
+- `authUsersTable` keeps the app's `users` by `sub`: `authUsersMiddleware` makes the row the first
+  time a verified token is seen and refuses deleted or banned users; `DrizzleAuthUserStore` and
+  `MemoryAuthUserStore` pass one contract.
+- `AuthEventsController` receives the signed `user.created`, `user.updated` and `user.deleted`
+  events at `POST /auth/v1/events` (Standard Webhooks, a five-minute window, the `webhook-id`
+  recorded in the same transaction as the change, older versions ignored, deletes kept as
+  tombstones).
+- `HostedAuthAdmin` lists, reads, updates, deletes and invites users and generates links with the
+  server key; errors are `HostedAuthError`s with stable codes, and the key is never logged.
+- Settings through `@mariachi/config` (`registerHostedAuthConfig`): `AUTH_ISSUER`, `AUTH_AUDIENCE`,
+  `AUTH_SERVER_KEY`, `AUTH_SERVER_KEY_HEADER`, `AUTH_EVENTS_SECRET`, `AUTH_TRUSTED_PROXIES`.
+
+The docs have a new guide, `hosted-auth.md`, linked from `auth-and-providers.md` and `ai-guide.md`.
