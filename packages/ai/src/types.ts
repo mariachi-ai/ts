@@ -14,6 +14,11 @@ export interface AIConfig {
   defaultModel?: string;
   /** Tried in order when the primary model fails. */
   fallbackModels?: string[];
+  /**
+   * The most a reply may write, for every call that sets nothing closer. Without one, the provider
+   * SDK's own limit for the model applies (4096 tokens for a model it doesn't know).
+   */
+  maxOutputTokens?: number;
   /** USD per 1K tokens. Overrides the built-in table. */
   costTable?: CostTable;
 }
@@ -52,6 +57,8 @@ export interface ToolResult {
 export interface CallOptions {
   /** Cancels the call. A cancelled call ends with `ai/aborted`; what the model wrote so far is kept in the history. */
   signal?: AbortSignal;
+  /** The most this reply may write. Over the session's and `createAI`'s; a session budget can still lower it. */
+  maxOutputTokens?: number;
 }
 
 export interface AISession {
@@ -161,5 +168,7 @@ export interface SessionConfig {
   toolNames?: string[] | '*';
   /** How many model calls one agent run may make. Default 10. */
   maxIterations?: number;
+  /** The most each reply in this session may write. Over `createAI`'s; a call's own, or the budget, can lower it. */
+  maxOutputTokens?: number;
   budget?: TokenBudget;
 }

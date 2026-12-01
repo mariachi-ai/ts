@@ -47,7 +47,7 @@ function scripted(steps: Array<AIResponse | Error | ((config: AdapterCallConfig)
   return { adapter, calls };
 }
 
-function build(steps: Parameters<typeof scripted>[0], options: { sessions?: AISessionStore; persistTelemetry?: (entry: AITelemetryEntry) => void | Promise<void> } = {}) {
+function build(steps: Parameters<typeof scripted>[0], options: { sessions?: AISessionStore; persistTelemetry?: (entry: AITelemetryEntry) => void | Promise<void>; maxOutputTokens?: number } = {}) {
   const script = scripted(steps);
   const ai = new DefaultAI(createAI({ adapter: 'custom', instance: script.adapter, costTable, ...options }), { logger });
   return { ai, ...script };
@@ -288,6 +288,19 @@ describe('budgets and iterations', () => {
     const open = await ai.createSession(ctx, 's-open', { model: 'm1' });
     await ai.send(ctx, open, 'one');
     expect(calls[2].config.maxOutputTokens).toBeUndefined();
+  });
+
+  it('lets the app set how much a reply may write: createAI, then the session, then the call; a budget still lowers it', async () => {
+    const { ai, calls } = build([reply('a'), reply('b'), reply('c'), reply('d'), reply('e')], { maxOutputTokens: 32_000 });
+    const plain = await ai.createSession(ctx, 's-default', { model: 'm1' });
+    await ai.send(ctx, plain, 'one');
+    const session = await ai.createSession(ctx, 's-own', { model: 'm1', maxOutputTokens: 8_000 });
+    await ai.send(ctx, session, 'two');
+    await ai.send(ctx, session, 'three', { maxOutputTokens: 500 });
+    for await (const _ of ai.stream(ctx, session, 'four', { maxOutputTokens: 600 })) void _;
+    const budgeted = await ai.createSession(ctx, 's-budget', { model: 'm1', maxOutputTokens: 8_000, budget: { maxOutputTokens: 120 } });
+    await ai.send(ctx, budgeted, 'five');
+    expect(calls.map((c) => c.config.maxOutputTokens)).toEqual([32_000, 8_000, 500, 600, 120]);
   });
 
   it('stops an agent run at the budget, mid-run', async () => {

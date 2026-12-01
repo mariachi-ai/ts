@@ -151,6 +151,7 @@ export function buildConfigFromEnv(env: Env = process.env): AppConfigInput {
       baseUrl: env.AI_BASE_URL,
       model: env.AI_MODEL,
       fallbackModels: list(env.AI_FALLBACK_MODELS),
+      maxOutputTokens: num(env.AI_MAX_OUTPUT_TOKENS, 'AI_MAX_OUTPUT_TOKENS'),
       anthropicApiKey: env.ANTHROPIC_API_KEY,
       costTable: json(env.AI_COST_TABLE, 'AI_COST_TABLE'),
     }),

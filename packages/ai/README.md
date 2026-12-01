@@ -37,6 +37,7 @@ Guide: [ai.md](../core/docs/ai.md)
 | `ai.baseUrl` | `AI_BASE_URL` | `createAI`'s `baseURL`: a proxy, gateway or local model server. Anthropic: the host without `/v1`; OpenAI and Google: the full prefix |
 | `ai.model` | `AI_MODEL` | Default model |
 | `ai.fallbackModels` | `AI_FALLBACK_MODELS` (comma list) | Tried on the primary provider |
+| `ai.maxOutputTokens` | `AI_MAX_OUTPUT_TOKENS` | The most a reply may write; a session's `maxOutputTokens`, a call's, or its budget can lower it. Without it the provider SDK's limit applies (4096 for a model it doesn't know, such as one a gateway picks) |
 | `ai.anthropicApiKey` | `ANTHROPIC_API_KEY` | For `AnthropicAdapter` as a fallback provider |
 | `ai.costTable` | `AI_COST_TABLE` (JSON) | USD per 1K tokens, merged over the defaults |
 

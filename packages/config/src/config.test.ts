@@ -38,6 +38,11 @@ describe('loadConfig', () => {
     expect(() => loadConfig({}, { env: { AI_COST_TABLE: '{nope' } })).toThrow(ConfigError);
   });
 
+  it('reads the most a reply may write', () => {
+    expect(loadConfig({}, { env: { AI_MAX_OUTPUT_TOKENS: '32000' } }).ai?.maxOutputTokens).toBe(32_000);
+    expect(() => loadConfig({}, { env: { AI_MAX_OUTPUT_TOKENS: '0' } })).toThrow(ConfigError);
+  });
+
   it('reads email settings from env', () => {
     const config = loadConfig({}, {
       env: { EMAIL_ADAPTER: 'smtp', SMTP_URL: 'smtps://user:pass@smtp.example.com', EMAIL_FROM: 'App <app@example.com>', EMAIL_API_KEY: 'key-1', RESEND_API_KEY: 'key-2', EMAIL_API_URL: 'https://mail.example.com/api' },
