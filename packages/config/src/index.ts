@@ -56,16 +56,22 @@ let warnedNoEnvironment = false;
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-/** In production the storage keys travel to the endpoint, so it must be https unless it is this machine. */
-function refuseCleartextStorageEndpoint(config: AppConfig): void {
-  const endpoint = config.storage?.endpoint;
-  if (config.env !== 'production' || !endpoint) return;
-  const url = new URL(endpoint);
-  if (url.protocol === 'http:' && !LOOPBACK.has(url.hostname)) {
-    throw new ConfigError(
-      'config/insecure-storage-endpoint',
-      'STORAGE_ENDPOINT must be https in production (http is allowed for localhost only)',
-    );
+/**
+ * In production a key travels to these URLs (the storage endpoint, the jobs queue), so each must be
+ * https unless it is this machine.
+ */
+function refuseCleartextUrls(config: AppConfig): void {
+  if (config.env !== 'production') return;
+  const urls: Array<[string | undefined, string, string]> = [
+    [config.storage?.endpoint, 'STORAGE_ENDPOINT', 'config/insecure-storage-endpoint'],
+    [config.jobs?.httpUrl, 'JOBS_HTTP_URL', 'config/insecure-jobs-url'],
+  ];
+  for (const [value, setting, code] of urls) {
+    if (!value) continue;
+    const url = new URL(value);
+    if (url.protocol === 'http:' && !LOOPBACK.has(url.hostname)) {
+      throw new ConfigError(code, `${setting} must be https in production (http is allowed for localhost only)`);
+    }
   }
 }
 
@@ -88,7 +94,7 @@ export function loadConfig(overrides?: AppConfigInput, options: LoadConfigOption
   }
   const merged = deepMerge(fromEnv as Record<string, unknown>, (overrides ?? {}) as Record<string, unknown>);
   const config = parse(AppConfigSchema, merged, 'configuration');
-  refuseCleartextStorageEndpoint(config);
+  refuseCleartextUrls(config);
 
   const read = options.env ? (k: string) => options.env?.[k] : readEnv;
   for (const [name, section] of sections) {
