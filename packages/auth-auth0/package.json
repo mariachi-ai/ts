@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/auth-auth0",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Auth0: token verification through the tenant's JWKS, an IdentityClient on Universal Login, the Authentication API and the Management API, and event stream webhooks.",
   "repository": {
     "type": "git",

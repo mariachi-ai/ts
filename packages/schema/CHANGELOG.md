@@ -1,5 +1,30 @@
 # @mariachi/schema
 
+## 0.2.0
+
+### Patch Changes
+
+- Updated dependencies [a994339]
+- Updated dependencies [4e28be9]
+- Updated dependencies [6b44513]
+- Updated dependencies [eecbaf9]
+- Updated dependencies [0f99b77]
+- Updated dependencies [af2fd73]
+- Updated dependencies [bd1e82d]
+- Updated dependencies [06ece84]
+- Updated dependencies [1613fb7]
+- Updated dependencies [72a1580]
+  - @mariachi/ai@0.2.0
+  - @mariachi/config@0.2.0
+  - @mariachi/auth@0.2.0
+  - @mariachi/billing@0.2.0
+  - @mariachi/database@0.2.0
+  - @mariachi/jobs@0.2.0
+  - @mariachi/events@0.2.0
+  - @mariachi/notifications@0.2.0
+  - @mariachi/webhooks@0.2.0
+  - @mariachi/audit@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-calendly",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Calendly: event types, scheduled events and invitees, booking, single-use links, no-shows, and signed webhooks.",
   "repository": {
     "type": "git",

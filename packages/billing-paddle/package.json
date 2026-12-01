@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/billing-paddle",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Paddle Billing behind the billing port: customers, plans, subscriptions, checkout through Paddle.js, refunds, usage, the customer portal and signed webhooks. Paddle is the merchant of record and handles tax.",
   "repository": {
     "type": "git",

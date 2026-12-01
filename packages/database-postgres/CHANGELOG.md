@@ -1,5 +1,20 @@
 # @mariachi/database-postgres
 
+## 0.2.0
+
+### Minor Changes
+
+- 0f99b77: `prepare: false` in the database config turns named prepared statements off, for a pooler in transaction mode that doesn't keep them (Supabase's shared pooler on port 6543, PgBouncer before 1.21). On by default, as before.
+
+### Patch Changes
+
+- Updated dependencies [fb0b344]
+- Updated dependencies [0f99b77]
+- Updated dependencies [c429582]
+- Updated dependencies [a162135]
+  - @mariachi/core@0.2.0
+  - @mariachi/database@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes

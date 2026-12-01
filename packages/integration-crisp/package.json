@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-crisp",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Crisp live chat: the chat widget with a verified identity, people profiles and events, conversations, and web hooks.",
   "repository": {
     "type": "git",

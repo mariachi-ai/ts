@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-zendesk",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Zendesk: the messaging Web Widget with signed-in users, and the Support API for users, organizations, tickets, comments and timeline events, with signed webhooks.",
   "repository": {
     "type": "git",

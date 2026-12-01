@@ -1,5 +1,54 @@
 # @mariachi/core
 
+## 0.2.0
+
+### Minor Changes
+
+- fb0b344: `mariachi list` says what an app exposes without starting it: `mariachi list routes`, `procedures`
+  or `jobs`, or all three, as a table or with `--json`.
+  - Routes: method, full path, auth (the route's own or the server's default, its tenant rule and
+    scopes), the procedure its handler calls, and the controller and `file:line` that declares it.
+    The server's own routes (health, OpenAPI, static files) are listed too.
+  - Procedures: input and output as one TypeScript-like line, where each is registered, and which
+    routes call it.
+  - Jobs: payload, retries, timeout, where each is defined, and its `jobs.schedule()` cron schedules.
+
+  It reads the app's real registrations: it loads `src/api/controllers/index.ts`,
+  `src/services/index.ts`, `src/organizations.ts` and `src/jobs/index.ts` with a communication layer
+  that only records and dependencies that do nothing, so nothing connects anywhere. `src/app.ts` is
+  never run; its API prefix, default auth and schedules are read from its source. It reports a route
+  calling a procedure nothing registers, a procedure registered twice, a schedule for a missing job,
+  and a module that failed to load (exit 1). `typescript` is now a dependency of the CLI.
+
+  The docs (`cli.md`, `ai-guide.md`) describe it.
+
+- a162135: Integrations: one way to call a provider. `callProvider` and `providerRequest` give every call one CLIENT span with a fixed set of attributes, the calls and duration metrics, and retries of rate limits and outages that honour `Retry-After`, never waiting longer than `retry.maxDelayMs` (10 s by default: a provider asking for longer fails at once, with `retryAfterMs` set) or past the caller's `signal`. `ProviderError` carries one of seven categories. `@mariachi/integrations/testing` has `scriptedFetch` and `assertProviderSpans`.
+
+  Core: `TracerAdapter.startSpan` takes an optional `{ kind }`, and `Span` an optional `addEvent`. The OpenTelemetry and test tracers support both.
+
+### Patch Changes
+
+- c429582: The example notes of a new project are a worked example of `deps.search`, on the Postgres search
+  adapter, so the app still needs nothing but its database.
+  - `NotesService` indexes a note when it is created or updated and removes it when it is deleted,
+    inside `withTransaction` with the write: the index can't disagree with the table, and no job,
+    outbox or reindex loop is needed to keep it current.
+  - `notes.search` and `GET /api/notes/search?q=&limit=&cursor=` answer a page of notes as
+    `notes.list` does (`{ data, nextCursor, hasMore }`), most relevant first, read back from the table,
+    and only ever from the caller's tenant.
+  - The index is defined in `src/search/notes.ts` and listed in `src/search/index.ts`, which now has
+    `mariachi:imports` and `mariachi:search` markers.
+  - The generated unit and end-to-end tests cover indexing, search, update, delete, paging and tenant
+    isolation.
+
+  `mariachi generate entity <name> --search` (`generateEntity({ search: true })`) does the same for
+  any entity with a `string` or `text` field; one without is refused (`create/nothing-to-search`).
+  Entities generated without it are not indexed. In a project made before the markers, it says what to
+  add to `src/search/index.ts` by hand.
+
+  The docs (`search.md` gains "The generated example"; `cli.md`, the entity recipe and `ai-guide.md`)
+  and the generated README and AGENTS.md point to it.
+
 ## 0.1.1
 
 ### Patch Changes

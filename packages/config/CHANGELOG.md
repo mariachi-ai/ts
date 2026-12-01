@@ -1,5 +1,70 @@
 # @mariachi/config
 
+## 0.2.0
+
+### Minor Changes
+
+- a994339: Apps set how much a reply may write: `createAI({ maxOutputTokens })` (`AI_MAX_OUTPUT_TOKENS` in config), a
+  session's `maxOutputTokens`, or a call's (`send`/`stream` options), the closest winning. A session budget still
+  lowers it when less is left. Without one, the provider SDK's limit applies, which is 4096 tokens for a model it
+  doesn't know, such as one a gateway chooses. Streams now pass a call's options through, not only its signal.
+- af2fd73: A job backend for a remote queue spoken over HTTP: `createJobQueue({ adapter: 'http', ... })`.
+  - The protocol ships with the package as two OpenAPI 3.1 documents, `protocol/app-api.openapi.yaml` and
+    `protocol/webhook.openapi.yaml`, with signature test vectors.
+  - `start()` declares the app's jobs and schedules (`PUT /v1/definitions`, replacing the set, so a removed
+    schedule stops); `enqueue` and `cancel` call `/v1/runs` with the key as a Bearer token. A refusal is a
+    `JobsError` from the HTTP status (`jobs/unauthorized`, `jobs/rate-limited`, `jobs/unavailable`,
+    `jobs/rejected`), carrying the queue's own code in its details.
+  - `handleJobRun(backend, { headers, rawBody })` answers the queue's signed `POST /_jobs/run`: it checks
+    `Jobs-Signature` (HMAC-SHA256 over `<t>.<Jobs-Run-Id>.<Jobs-Run-Attempt>.<raw body>`, two values during a
+    rotation, 300 s limit) before anything else, so a missing, ill-formed or changed run header is a bad
+    signature, answers a finished run id without running it again, and maps the outcome to 200, 409,
+    422, 429 (with `Retry-After`) or 500. `signJobRun` and `verifyJobRunSignature` are exported.
+  - `@mariachi/config` reads `JOBS_ADAPTER`, `JOBS_HTTP_URL`, `JOBS_HTTP_KEY` and `JOBS_HTTP_SIGNING_SECRET`
+    (both secrets redacted) into `config.jobs`, and refuses an `http://` `JOBS_HTTP_URL` other than
+    localhost in production (`config/insecure-jobs-url`).
+  - Calls to the queue refuse redirects (`redirect: 'error'`), so the key is never sent elsewhere. The default
+    `FinishedRuns` lives in one process's memory (lost on restart, not shared between instances); pass a
+    shared one for several instances.
+
+- bd1e82d: Rate limits can be kept in Postgres, so an app whose processes share one database shares its limits
+  without Redis.
+  - `createRateLimiter({ adapter: 'postgres', db })` (or `new PostgresRateLimiter({ db })`) keeps one
+    row per key in `rate_limit_buckets`, from `@mariachi/rate-limit/schema`: add
+    `rateLimitBucketsTable` to your schema and generate a migration. It gives the same answers as the
+    Redis limiter for all three algorithms, weighted requests and `reset`.
+  - Each check is one `INSERT … ON CONFLICT … DO UPDATE … RETURNING` statement on the database
+    server's clock, so concurrent checks from any number of processes never lose a count, with no
+    transaction or advisory lock.
+  - Rows of keys whose windows have passed are deleted by `sweep()`, which each process starts in the
+    background from a check at most once per `sweepIntervalMs` (default a minute; 0 turns it off).
+  - `RATE_LIMIT_ADAPTER` (`memory`, `redis` or `postgres`) is read into `config.rateLimit.adapter`; an
+    unknown name fails the boot with `config/invalid`.
+  - `@mariachi/rate-limit` now depends on `@mariachi/database`, and takes `drizzle-orm` as an optional
+    peer, loaded only by the Postgres limiter.
+
+- 06ece84: Storage works on any S3-compatible service from settings alone.
+  - `@mariachi/config` reads `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` (kept
+    secret) and `STORAGE_PUBLIC_PREFIX` into `config.storage`.
+  - `storageConfig(config.storage)` turns those settings into a `createStorage` config; the two keys go
+    together or not at all.
+  - With an `endpoint` set, the S3 adapter uses path-style addressing unless `forcePathStyle: false` says
+    otherwise.
+  - `publicPrefix` (say `public`) limits `publicUrl` to keys under it, throwing `storage/not-public` for
+    the rest, and makes `publicBaseUrl` required. Unset, `publicUrl` behaves as before. It limits which
+    links get built; the bucket or CDN policy is what must expose only that prefix.
+  - In production, an `http://` `STORAGE_ENDPOINT` other than localhost is refused
+    (`config/insecure-storage-endpoint`).
+
+### Patch Changes
+
+- Updated dependencies [fb0b344]
+- Updated dependencies [0f99b77]
+- Updated dependencies [c429582]
+- Updated dependencies [a162135]
+  - @mariachi/core@0.2.0
+  - @mariachi/database@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes

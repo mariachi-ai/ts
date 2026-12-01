@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/auth-okta",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Okta (Workforce and Customer Identity): access tokens from a custom authorization server, an IdentityClient for sign-in, refresh, sign-out and users through the Management API, and Event Hooks for WebhookServer.",
   "repository": {
     "type": "git",

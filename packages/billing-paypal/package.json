@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/billing-paypal",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "PayPal behind the billing port: one-time payments as orders the buyer approves and the server captures, subscriptions on billing plans with an approval link, refunds, and certificate-signed webhooks mapped to billing events.",
   "repository": {
     "type": "git",

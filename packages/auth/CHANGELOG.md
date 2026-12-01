@@ -1,5 +1,21 @@
 # @mariachi/auth
 
+## 0.2.0
+
+### Patch Changes
+
+- 4e28be9: `auth.sign` and `auth.authenticate` spans no longer record the user id. A trace backend is not the place for
+  who is signed in; `auth.authenticate` still records the identity type.
+- Updated dependencies [fb0b344]
+- Updated dependencies [0f99b77]
+- Updated dependencies [c429582]
+- Updated dependencies [a162135]
+- Updated dependencies [1613fb7]
+  - @mariachi/core@0.2.0
+  - @mariachi/database@0.2.0
+  - @mariachi/cache@0.2.0
+  - @mariachi/communication@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes

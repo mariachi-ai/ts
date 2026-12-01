@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-tawk-to",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Tawk.to live chat: the widget on an app's pages with the signed-in user signed in to it (Secure Mode), custom events from the page, and signed webhooks for chats and tickets.",
   "repository": {
     "type": "git",

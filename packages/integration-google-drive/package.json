@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-google-drive",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Google Drive: list, read, export, upload and share files, in the app's own Drive (a service account) or each user's (their token), and watch for changes.",
   "repository": {
     "type": "git",

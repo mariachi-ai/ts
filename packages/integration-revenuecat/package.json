@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-revenuecat",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "RevenueCat: in-app subscriptions and entitlements across the App Store, Google Play and the web, promotional grants, and signed webhooks.",
   "repository": {
     "type": "git",
