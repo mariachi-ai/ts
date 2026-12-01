@@ -1,11 +1,9 @@
 # Plan: integrations
 
-**Approved 2026-11-17. In progress, in open pull requests:** the foundation (`callProvider` in #123,
-contracts in #124, the webhook span in #125, connections in #152), the reference integration (Typeform,
-#126) and the provider packages stacked on it (#127 to #153). Until they merge, none of it is on main:
-don't generate code that uses `@mariachi/integration-*`, `callProvider` or `contract.json` from main.
-The open PRs cover more providers than [The list](#the-list) below; the list is brought up to date as
-they merge.
+**Approved 2026-11-17. Foundation and first providers merged 2026-12-01:** `callProvider` (#123),
+contracts (#124), the webhook span (#125), connections (#152), the reference integration (Typeform,
+#126) and the provider packages built on it (#127 to #153). They cover more providers than
+[The list](#the-list) below, which is still to be brought up to date with what merged.
 
 Every third-party integration in Mariachi becomes a part of the same shape:
 

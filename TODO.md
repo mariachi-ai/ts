@@ -109,8 +109,8 @@ GoTrue and mailbox in the `--auth gotrue` project, and its page that accepts an 
 
 ### Integrations and webhooks
 
-- **Third-party integrations: [`plans/integrations.md`](plans/integrations.md)** (approved, not
-  started). One package per provider, a contract readable without the code, and one span per provider
+- **Third-party integrations: [`plans/integrations.md`](plans/integrations.md)** (approved; the
+  foundation, Typeform and the first provider packages merged 2026-12-01, #123 to #153). One package per provider, a contract readable without the code, and one span per provider
   call. It covers the OAuth connection store and replaces the private `integrations/` workspace.
 - One way to receive webhooks. There are five (`WebhookServer`, the facade's signature strategy, the
   auth dispatcher, the billing handler, `defineWebhookHandler`).
