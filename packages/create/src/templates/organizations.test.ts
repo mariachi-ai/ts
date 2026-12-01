@@ -15,7 +15,7 @@ describe('a project without --orgs', () => {
       const files = plain[auth];
       for (const file of ORG_FILES) expect(files[file], `${auth} ${file}`).toBeUndefined();
       const everything = Object.values(files).join('\n');
-      expect(everything).not.toMatch(/@mariachi\/organizations|x-organization-id|INVITATION_URL|AUTH_SERVICE_KEY/);
+      expect(everything).not.toMatch(/@mariachi\/organizations|x-organization-id|INVITATION_URL|AUTH_SERVICE_KEY|RATE_LIMIT_ADAPTER|rateLimitBucketsTable/);
       // Nothing an expression left behind
       expect(everything).not.toMatch(/\bundefined\b\n|\[object Object\]/);
     }
@@ -57,9 +57,30 @@ describe('a project with --orgs', () => {
   it('limits creating, inviting and accepting, and emails an invitation only when there is a page to send people to', () => {
     for (const auth of AUTHS) {
       const app = orgs[auth]['src/app.ts'] as string;
-      // In memory with only Postgres; in Redis, shared between processes, once there is one
-      expect(app).toContain("? createRateLimiter({ adapter: 'redis', url: config.redis.url");
-      expect(app).toContain(": createRateLimiter({ adapter: 'memory' }),");
+      // In the app's database, shared by every process; in Redis once there is one; RATE_LIMIT_ADAPTER overrides both
+      expect(app).toContain("const rateLimitAdapter = config.rateLimit?.adapter ?? (config.redis ? 'redis' : 'postgres');");
+      expect(app).toContain(
+        "createRateLimiter({ adapter: rateLimitAdapter, url: config.redis?.url, db: database.db, prefix: `${config.serviceName}:rate-limit` }),",
+      );
+      expect(app).toContain("throw new ConfigError('app/rate-limit-redis-url-required', 'RATE_LIMIT_ADAPTER=redis needs REDIS_URL');");
+      expect(app).toMatch(/^import \{ ConfigError, KEYS \} from '@mariachi\/core';$/m);
+      // The limiter is built once the database is connected, and before the organizations that use it
+      expect(app.indexOf('await database.connect();')).toBeLessThan(app.indexOf('createRateLimiter({'));
+      expect(app.indexOf('createRateLimiter({')).toBeLessThan(app.indexOf('setupOrganizations({'));
+      // Nothing left of the per-process counts, or of the warning that REDIS_URL is needed to share them
+      expect(app).not.toContain("createRateLimiter({ adapter: 'memory' })");
+      expect(app).not.toContain("setting: 'REDIS_URL'");
+      // The first migration creates the table the counts live in
+      expect(orgs[auth]['src/schema/organizations.ts']).toContain("export { rateLimitBucketsTable } from '@mariachi/rate-limit/schema';");
+      const env = orgs[auth]['.env.example'] as string;
+      expect(env).toMatch(/^# RATE_LIMIT_ADAPTER=postgres$/m);
+      expect(env).toContain('RATE_LIMIT_ADAPTER chooses for itself: postgres, redis (needs REDIS_URL) or\n# memory (each process counts apart: one process only).');
+      // The README and AGENTS.md say where the counts are, and how to move them
+      const readme = orgs[auth]['README.md'] as string;
+      expect(readme).toContain('kept in this app\'s database (the `rate_limit_buckets` table, created by the first migration)');
+      expect(readme).toContain('`RATE_LIMIT_ADAPTER` (`postgres`,');
+      expect(readme).not.toContain("this process's memory");
+      expect(orgs[auth]['AGENTS.md']).toContain('`RATE_LIMIT_ADAPTER` overrides the choice.');
       expect(app).toContain('mailer: options.mailer ?? (config.email ? createEmailAdapter({ email: config.email }) : undefined),');
       expect(app).toContain('invitationUrl: app.invitationUrl,');
       const wiring = orgs[auth]['src/organizations.ts'] as string;
@@ -82,7 +103,9 @@ describe('a project with --orgs', () => {
     expect(config).toContain("emailVerifiedClaim: z.enum(['optional', 'required']).default('optional'),");
     expect(config).toContain("emailVerifiedClaim: optional(read('AUTH_EMAIL_VERIFIED_CLAIM')),");
     expect(orgs.gotrue['.env.example']).toContain('# AUTH_EMAIL_VERIFIED_CLAIM=optional');
-    expect(orgs.gotrue['.env.example']).toContain('# AUTH_SERVICE_KEY=');
+    // Listed empty for the project's own key: .env has one for the local GoTrue (see local-auth.test.ts)
+    expect(orgs.gotrue['.env.example']).toMatch(/^AUTH_SERVICE_KEY=$/m);
+    expect(orgs.gotrue['.env']).toMatch(/^AUTH_SERVICE_KEY=eyJ[\w-]+\.[\w-]+\.[\w-]+$/m);
     // A JWT project reads the address from the token it issued itself
     expect(orgs.jwt['src/app.ts']).not.toContain('verifiedEmail');
     expect(orgs.jwt['.env.example']).not.toContain('AUTH_SERVICE_KEY');
@@ -112,7 +135,22 @@ describe('a project with --orgs', () => {
       expect(bare['src/organizations.ts']).toBeTruthy();
     }
     expect(orgs.gotrue['README.md']).toContain('GOTRUE_MAILER_AUTOCONFIRM');
+    expect(orgs.gotrue['README.md']).toContain('goes to the local mailbox (http://localhost:8025)');
     expect(orgs.gotrue['src/app.e2e.test.ts']).toContain('puts a member in the organization the request names');
     expect(plain.gotrue['src/app.e2e.test.ts']).toContain('puts a member in their organization, with the role the token gives them there');
+  });
+});
+
+describe('a GoTrue project with --orgs, in development', () => {
+  it('emails invitations to the local mailbox over SMTP, with nodemailer installed to send them', () => {
+    const env = orgs.gotrue['.env.example'] as string;
+    expect(env).toMatch(/^EMAIL_ADAPTER=smtp$/m);
+    expect(env).toMatch(/^SMTP_URL=smtp:\/\/localhost:1025$/m);
+    expect(env).toMatch(/^EMAIL_FROM=\S+@\S+$/m);
+    expect(JSON.parse(orgs.gotrue['package.json'] as string).dependencies.nodemailer).toMatch(/^\^\d+/);
+    // A JWT project has no mailbox in its Compose file, and so no email set up
+    expect(orgs.jwt['.env.example']).toMatch(/^# EMAIL_ADAPTER=$/m);
+    expect(JSON.parse(orgs.jwt['package.json'] as string).dependencies.nodemailer).toBeUndefined();
+    expect(JSON.parse(plain.gotrue['package.json'] as string).dependencies.nodemailer).toBeUndefined();
   });
 });

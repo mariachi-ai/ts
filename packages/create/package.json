@@ -45,7 +45,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@mariachi/core": "workspace:*"
+    "@mariachi/core": "workspace:*",
+    "typescript": "^5.7"
   },
   "devDependencies": {
     "@mariachi/api-facade": "workspace:*",
@@ -56,6 +57,8 @@
     "@mariachi/database": "workspace:*",
     "@mariachi/database-postgres": "workspace:*",
     "@mariachi/design": "workspace:*",
+    "@mariachi/design-kits": "workspace:*",
+    "@mariachi/events": "workspace:*",
     "@mariachi/jobs": "workspace:*",
     "@mariachi/lifecycle": "workspace:*",
     "@mariachi/notifications": "workspace:*",
@@ -64,10 +67,10 @@
     "@mariachi/search": "workspace:*",
     "@mariachi/tenancy": "workspace:*",
     "@mariachi/testing": "workspace:*",
+    "@mariachi/webhooks": "workspace:*",
     "@types/node": "^22",
     "drizzle-orm": "^0.38",
     "zod": "^3.24",
-    "typescript": "^5.7",
     "tsup": "^8",
     "vitest": "^3",
     "yaml": "^2"

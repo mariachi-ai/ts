@@ -7,6 +7,8 @@ one thing is one line. Status: **alpha**. Browse every component and preset in t
 
 ## Use it
 
+The design packages (`@mariachi/design`, `@mariachi/design-kits` and `@mariachi/motion`) install nothing of the backend framework: a site or app can use them on their own. Their errors (`DesignError`, `DesignKitsError`) have the same shape as `MariachiError` (a stable `code`, a message, optional `metadata`), but aren't subclasses of it.
+
 ```html
 <link rel="stylesheet" href="node_modules/@mariachi/design/dist/css/mariachi.css">
 <link rel="stylesheet" href="node_modules/@mariachi/design/dist/css/themes/minimal.css">
@@ -24,9 +26,11 @@ only what you use: `@mariachi/design/base.css` plus `@mariachi/design/components
   `data-theme`.
 - The element with `data-theme` paints its own canvas, text colour and font.
 
-A project made with `mariachi init --ui` has this set up: the stylesheets are served under
-`/assets/design`, `src/api/pages/layout.ts` links them and sets `data-theme` from one constant
-(`THEME`), and its pages are written with the markup below. See [cli.md](./cli.md#init).
+A project made with `mariachi init --ui` has this set up with a [kit](#copying-a-language-into-a-project-kits)
+in place of a preset: the kit (`linen` unless `--kit` names another) is copied into `src/design/` and
+served under `/assets/design`, the components come from this package (`components.css`, under
+`/assets/lib`), `src/api/pages/layout.ts` links them and sets `data-theme` to the kit's id from
+`src/design/kit.json`, and its pages are written with the markup below. See [cli.md](./cli.md#init).
 
 ## Presets
 
@@ -227,6 +231,37 @@ A project has one kit, and `<html data-theme>` names the language, so the folder
 
 The same from code: `addKit(id, { dir, force, dryRun })`, `listKits()`, `readKit(id)` and `installedKit(dir)` from `@mariachi/design-kits`.
 
+`mariachi init --ui` does this for a new project: it copies a kit (`linen`, or `--kit <id>`) into
+`src/design/`, writes `src/design.css` itself (`design add` keeps it), and serves and links
+everything: the kit, its motion, this package's `components.css` (the components alone, since the kit
+has the base), then `design.css`, with `behaviors.js` and the kit's `motion.js` started from
+`public/enhance.js`. The layout reads `data-theme` from `src/design/kit.json`, so a later
+`mariachi design add <other>` switches the look with no code change. In that project the components
+stay this package's; the kit gives them the look, and its `DESIGN.md` (or `mariachi design reference <name>`, below) says
+how to build what the library has no component for. See [cli.md](./cli.md#init).
+
+### Building a component: `design reference`
+
+When the project needs a component, ask how its language builds it:
+
+```bash
+mariachi design reference card                 # for the project's own kit (the one in src/design)
+mariachi design reference "data table" --kit meridian
+mariachi design reference player               # a language's named pattern (a player, a job card …)
+mariachi design reference --list               # every component, and the language's patterns
+```
+
+The answer is Markdown, in this order:
+- **How the language draws it:** its entry in the kit's `DESIGN.md`, and its own `--m-<component>-*` values (already in the copied tokens).
+- **Anatomy and options:** each class and attribute, when to use it, and the accessibility rules.
+- **Example markup.**
+- **The CSS to copy:** it reads only `--m-*` tokens, so the copy takes the language's look from the kit. Long files are named by path instead of quoted.
+- **Where it appears** in the language's page recipes, when it fits.
+
+A name that isn't a component or a pattern gets the nearest components to compose it from, and exits 1. `--json` prints the answer for a tool. A plain preset answers on the library's defaults, with its tokens.
+
+Everything comes from `@mariachi/design-kits`: the catalog, the kit, and the component CSS and named patterns packed beside them. Nothing is fetched, and the library doesn't become a dependency of the app. From code: `designReference(name, kit)` and `referenceList(kit)`.
+
 ## Markup contract
 
 - Components are classes prefixed `m-` (`.m-button`, `.m-card`). Parts are `.m-<component>-<part>`
@@ -355,3 +390,8 @@ import { enhance, toast } from '@mariachi/design/behaviors';
 enhance(); // tabs and menus (keyboard), dialog openers, copy buttons, auto-growing composer
 toast({ title: 'Saved', tone: 'success' });
 ```
+
+With no bundler, serve the file itself and import it from a module script: `@mariachi/design/behaviors.js`
+is its path (`createRequire(import.meta.url).resolve('@mariachi/design/behaviors.js')`). A project
+made with `mariachi init --ui` serves it as `/assets/lib/behaviors.js` and starts it from
+`public/enhance.js`.

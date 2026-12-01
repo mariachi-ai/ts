@@ -1,4 +1,6 @@
 import type { ProjectAuth } from '../types';
+import { ACCEPT_INVITATION_PATH } from './invitations';
+import { MAILBOX_SMTP_URL, MAILBOX_URL } from './local-auth';
 
 /**
  * What `mariachi init --orgs` adds to a project: organizations, memberships and invitations in the
@@ -19,6 +21,8 @@ export const ORGANIZATIONS_SCHEMA = `/**
  */
 export { tenantsTable } from '@mariachi/database/schema';
 export { organizationInvitationsTable, organizationMembershipsTable } from '@mariachi/organizations/schema';
+/** The counts behind the limits on creating organizations, inviting and accepting (see src/app.ts). */
+export { rateLimitBucketsTable } from '@mariachi/rate-limit/schema';
 `;
 
 /** `src/organizations.ts`: the one place the app builds its organizations. */
@@ -99,33 +103,53 @@ registerConfigSection(APP_CONFIG, {
 });
 `;
 
-/** Lines for `.env.example`. */
-export const organizationsEnv = (auth: ProjectAuth): string => `
+/**
+ * Lines for `.env.example`. A GoTrue project sends its email to the local mailbox in its Compose
+ * file, and with `ui` it has a page that accepts invitations, which `INVITATION_URL` defaults to.
+ */
+export const organizationsEnv = (auth: ProjectAuth, ui = false): string => `
 # Organizations (src/organizations.ts). An invitation is emailed when both of these are set; until
 # then whoever invites gets the token back in the response.
 #   INVITATION_URL  the page of your app that accepts an invitation; the token is added as its fragment, #token=
-#   EMAIL_ADAPTER   resend, postmark, sendgrid (with EMAIL_API_KEY) or smtp (with SMTP_URL; pnpm add nodemailer)
-# INVITATION_URL=https://app.example.com/invitations/accept
-# EMAIL_ADAPTER=
-# EMAIL_API_KEY=
-# EMAIL_FROM=
+${
+  auth === 'gotrue' && ui
+    ? `#                   Default: ${ACCEPT_INVITATION_PATH} on APP_ORIGIN, or on http://localhost:<PORT> in development
+`
+    : ''
+}#   EMAIL_ADAPTER   resend, postmark, sendgrid (with EMAIL_API_KEY) or smtp (with SMTP_URL${auth === 'gotrue' ? '' : '; pnpm add nodemailer'})
+${auth === 'gotrue' && ui ? '# INVITATION_URL=' : '# INVITATION_URL=https://app.example.com/invitations/accept'}
 ${
   auth === 'gotrue'
-    ? `# Accepting an invitation needs to know the user's email address is verified. GoTrue's token doesn't
+    ? `# As written, email goes to the local mailbox (Mailpit, in docker-compose.yml): read it at ${MAILBOX_URL}
+EMAIL_ADAPTER=smtp
+SMTP_URL=${MAILBOX_SMTP_URL}
+EMAIL_FROM=no-reply@example.com
+# EMAIL_API_KEY=
+# Accepting an invitation needs to know the user's email address is verified. GoTrue's token doesn't
 # say so anywhere the user can't rewrite. Choose one:
 #   AUTH_SERVICE_KEY            a service-role key (a secret, never sent to a browser): the app reads
 #                               the user's record. A GoTrue that confirms sign-ups without sending mail
-#                               (GOTRUE_MAILER_AUTOCONFIRM) then counts as unverified.
+#                               (GOTRUE_MAILER_AUTOCONFIRM) then counts as unverified. For the local
+#                               GoTrue, mariachi init wrote one into .env, signed with GOTRUE_JWT_KEYS
+#                               (mariachi dev writes one when it is empty); for a hosted GoTrue, use its own.
 #   AUTH_EMAIL_VERIFIED_CLAIM   set to "required" when an access token hook of yours always adds a
 #                               top-level email_verified claim: no key and no lookup, and a token
 #                               without the claim is refused.
-# AUTH_SERVICE_KEY=
+AUTH_SERVICE_KEY=
 # AUTH_EMAIL_VERIFIED_CLAIM=optional
 `
-    : `# Accepting an invitation reads the user's address from their token: put \`email\` and
+    : `# EMAIL_ADAPTER=
+# EMAIL_API_KEY=
+# EMAIL_FROM=
+# Accepting an invitation reads the user's address from their token: put \`email\` and
 # \`email_verified: true\` in the tokens you issue, once you have confirmed the address.
 `
-}`;
+}# Creating organizations, inviting and accepting are rate limited. The counts are kept in the database
+# (the rate_limit_buckets table), so every process shares them; with REDIS_URL set, in Redis
+# (pnpm add ioredis). RATE_LIMIT_ADAPTER chooses for itself: postgres, redis (needs REDIS_URL) or
+# memory (each process counts apart: one process only).
+# RATE_LIMIT_ADAPTER=postgres
+`;
 
 /** Imports `app.ts` gains. */
 export const organizationsAppImports = (auth: ProjectAuth): string =>
@@ -151,18 +175,19 @@ export const ORGANIZATIONS_APP_FIELD = `  organizations: DefaultOrganizations;
 /** The statements of `createApp()` that build the organizations, after the services are registered. */
 export const organizationsAppSetup = (auth: ProjectAuth): string => `
   // Organizations, memberships and invitations, in this app's own database: see src/organizations.ts.
-  // The limits are counted in this process's memory, which is right for one process. With REDIS_URL
-  // set (and ioredis installed) they are counted in Redis, and so shared by every process that serves the API.
+  // Creating, inviting and accepting are rate limited. The counts are kept in this database (the
+  // rate_limit_buckets table, src/schema/organizations.ts), so every process that serves the API shares
+  // them. With REDIS_URL set (and ioredis installed) they are kept in Redis. RATE_LIMIT_ADAPTER chooses
+  // for itself: postgres, redis or memory (one process only).
+  const rateLimitAdapter = config.rateLimit?.adapter ?? (config.redis ? 'redis' : 'postgres');
+  if (rateLimitAdapter === 'redis' && !config.redis) {
+    throw new ConfigError('app/rate-limit-redis-url-required', 'RATE_LIMIT_ADAPTER=redis needs REDIS_URL');
+  }
   const limiter = lifecycle.manage(
     'rate-limit',
-    config.redis
-      ? createRateLimiter({ adapter: 'redis', url: config.redis.url, prefix: \`\${config.serviceName}:rate-limit\` })
-      : createRateLimiter({ adapter: 'memory' }),
+    createRateLimiter({ adapter: rateLimitAdapter, url: config.redis?.url, db: database.db, prefix: \`\${config.serviceName}:rate-limit\` }),
     { priority: 20 },
   );
-  if (!config.redis && config.env === 'production') {
-    logger.warn({ setting: 'REDIS_URL' }, 'Rate limits on creating organizations, inviting and accepting are counted per process: set REDIS_URL so every process shares them');
-  }
   const { organizations, access } = setupOrganizations({
     db: database.db,
     communication,
@@ -215,13 +240,29 @@ export const organizationsAgents = (auth: ProjectAuth): string => `
 - The routes are under \`/api/organizations\` (\`OrganizationsController\`); they call the
   \`organizations.*\` procedures. From your own services use the \`organizations\` object \`createApp()\`
   returns. Write through it, never with SQL: the last-owner rule and the membership cache live there.
+- Creating, inviting and accepting are rate limited (\`limiter\` in \`src/app.ts\`). The counts are in
+  this app's database (\`rate_limit_buckets\`, exported from \`src/schema/organizations.ts\`), shared by
+  every process; with \`REDIS_URL\` set they are in Redis. \`RATE_LIMIT_ADAPTER\` overrides the choice.
+  Keep the table in the schema while the limiter uses Postgres.
 - In an end-to-end test, \`{ as: { userId, tenantId: 'acme' } }\` is a member of an organization the
   test calls \`acme\`: the harness creates it, and the membership, the first time they are named
   (the first user named is its owner). \`tenantId: ''\` is a user in no organization.
 `;
 
+/** What the README says about invitations in development, where a GoTrue project has a mailbox and, with pages, an accept page. */
+const localInvitations = (auth: ProjectAuth, ui: boolean): string => {
+  if (auth !== 'gotrue') {
+    return ui
+      ? ` \`${ACCEPT_INVITATION_PATH}\` (\`src/api/pages/accept-invitation.ts\`) is where that page goes. For now it says what it needs: this project has no sign-in in the browser yet, so nothing there can sign the visitor in. Leave \`INVITATION_URL\` unset until it can.`
+      : '';
+  }
+  return ui
+    ? ` As generated, both are set for development: the email goes to the local mailbox (${MAILBOX_URL}), and \`INVITATION_URL\` defaults to \`${ACCEPT_INVITATION_PATH}\` on this app (\`APP_ORIGIN\`, else \`http://localhost:<PORT>\` in development), the page that does all of this (\`src/api/pages/accept-invitation.ts\`). In production set \`APP_ORIGIN\` (or \`INVITATION_URL\`) and a real email adapter.`
+    : ` As generated, email goes to the local mailbox (${MAILBOX_URL}); set \`INVITATION_URL\` to your page and the invitations go there too.`;
+};
+
 /** A section for README.md. */
-export const organizationsReadme = (auth: ProjectAuth): string => `
+export const organizationsReadme = (auth: ProjectAuth, ui = false): string => `
 ## Organizations
 
 Users share workspaces: organizations, memberships and invitations are kept in this app's own
@@ -250,15 +291,17 @@ curl -X POST localhost:3000/api/organizations/$ORGANIZATION_ID/invitations -H "a
   pass the link on yourself. Your page signs the user in, then calls
   \`POST /api/organizations/invitations/accept\` with \`{ "token": "…" }\` as them. The token is in
   the link's fragment (\`#token=…\`), which the browser sends to no server: read it from
-  \`location.hash\`, and don't copy it into a query string, a log or an analytics event.
+  \`location.hash\`, and don't copy it into a query string, a log or an analytics event.${localInvitations(auth, ui)}
 - **Only the invited address can accept**, and only once it is verified. ${
     auth === 'gotrue'
       ? "GoTrue's token states that only inside `user_metadata`, which a user can rewrite, so the app needs another source. Either set `AUTH_SERVICE_KEY` (a service-role key, a secret) and it reads the user's record; a GoTrue that confirms sign-ups without sending mail (`GOTRUE_MAILER_AUTOCONFIRM`) then counts every address as unverified, because anyone can sign up as any address there. Or have an access token hook add a top-level `email_verified` claim and set `AUTH_EMAIL_VERIFIED_CLAIM=required`: the app then holds no service key and looks nothing up. With neither, accepting answers `auth/verified-email-unavailable`."
       : 'The address is read from the token: issue tokens with `email`, and with `email_verified: true` once you have confirmed it. `mariachi token --email <address>` signs a development token that says both.'
   }
 - Creating, inviting and accepting are rate limited, per user and per organization. The counts are
-  in this process's memory; when more than one process serves the API, \`pnpm add ioredis\` and set
-  \`REDIS_URL\`, so they share them.
+  kept in this app's database (the \`rate_limit_buckets\` table, created by the first migration), so
+  every process that serves the API shares them, with nothing more to run. With \`REDIS_URL\` set
+  they are kept in Redis instead (\`pnpm add ioredis\`). \`RATE_LIMIT_ADAPTER\` (\`postgres\`,
+  \`redis\` or \`memory\`) chooses for itself; \`memory\` counts each process apart.
 ${
   auth === 'gotrue'
     ? "- **Leave the organization out of the token.** If a hook of yours puts one there (`AUTH_ORG_CLAIM`), a request runs in that organization without naming it (the membership here still admits it, and the role comes from the membership, never the token), but a request that names a different one is refused (`tenancy/mismatch`), so a user in two organizations could not switch. Let the header name the organization.\n"

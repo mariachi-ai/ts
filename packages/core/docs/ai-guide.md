@@ -1,8 +1,10 @@
 # Guide for coding agents
 
 Read [architecture.md](./architecture.md) and [conventions.md](./conventions.md) first. This page
-answers "which piece do I use?" and lists the mistakes agents most often make. Run `mariachi validate`
-and `tsc --noEmit` before you finish.
+answers "which piece do I use?" and lists the mistakes agents most often make. To see what an app
+already has, run `mariachi list` (its routes, the procedures they call, and its jobs, each with
+where it is written) before opening its files. Run `mariachi validate` and `tsc --noEmit` before you
+finish.
 
 ## Which piece?
 
@@ -10,11 +12,12 @@ and `tsc --noEmit` before you finish.
 | --- | --- | --- |
 | Add a resource with CRUD endpoints | table + repository + service + handler + controller | `mariachi generate entity <name>`, [recipe](./recipes/add-domain-entity.md) |
 | Add business logic callable from HTTP | service + handler (`communication.register`) | `mariachi generate service <name>` |
+| Add an operation to a service that exists | contract + method + `communication.register` | `mariachi generate procedure <service> <name>` |
 | Expose a procedure over HTTP | `BaseController` calling `this.call(ctx, name, input)` | `mariachi generate controller <name>`, [http.md](./http.md) |
 | Do work later, with retries, or on a cron | `defineJob` + `jobs.enqueue(ctx, ...)` / `jobs.schedule` | `mariachi generate job <name>`, [jobs.md](./jobs.md) |
-| Tell other modules something happened | `defineEvent` + `events.publish(ctx, ...)` / `subscribe` | [events.md](./events.md) |
+| Tell other modules something happened | `defineEvent` + `events.publish(ctx, ...)` / `subscribe` | `mariachi generate event <domain.thing.happened> --subscriber <name>`, [events.md](./events.md) |
 | Publish an event atomically with a DB write | transactional outbox | [events.md](./events.md#transactional-outbox) |
-| Receive a signed callback from a provider | `WebhookController` + `GitHubWebhookAuth` / `StripeWebhookAuth` / `StandardWebhookAuth` / `HmacWebhookAuth` (or `SignatureAuthController` for another scheme) | [recipe](./recipes/add-webhook-endpoint.md) |
+| Receive a signed callback from a provider | `WebhookController` + `GitHubWebhookAuth` / `StripeWebhookAuth` / `StandardWebhookAuth` / `HmacWebhookAuth` (or `SignatureAuthController` for another scheme) | `mariachi generate webhook <name>`, [recipe](./recipes/add-webhook-endpoint.md) |
 | Call a third-party API | typed client with retry + `IntegrationError` | `mariachi generate integration <name>` |
 | Push live updates to browsers | `DefaultRealtime` + `WSAdapter` | [realtime.md](./realtime.md) |
 | Cache or lock | `DefaultCache.getOrSet`, `createLock().withLock` | below |
@@ -28,7 +31,7 @@ and `tsc --noEmit` before you finish.
 | Let users share a workspace, invite each other, hold roles | `DefaultOrganizations` (when the identity provider has no organizations of its own) | [organizations.md](./organizations.md) |
 | Turn a feature on per tenant | `createFeatureFlags` + `DrizzleFeatureFlagStore` | [feature-flags.md](./feature-flags.md) |
 | Store or serve files | `DefaultStorage` | [storage.md](./storage.md) |
-| Full-text search | `DefaultSearch` on `createPostgresSearch(db)` (no extra server) or Typesense (typo tolerance) | [search.md](./search.md) |
+| Full-text search | `DefaultSearch` on `createPostgresSearch(db)` (no extra server) or Typesense (typo tolerance); `generate entity --search`, as the example notes are | [search.md](./search.md#the-generated-example) |
 | Limit a tenant's usage outside HTTP | `DefaultRateLimiting.consumeTier` | [http.md](./http.md#rate-limits) |
 | Test without infrastructure | `@mariachi/testing` doubles | [testing.md](./testing.md) |
 | Style a UI consistently | `@mariachi/design` classes + a preset (`data-theme`) | [design.md](./design.md), [design-catalog.md](./design-catalog.md) |
