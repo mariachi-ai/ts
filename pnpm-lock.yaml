@@ -456,6 +456,46 @@ importers:
         specifier: ^3
         version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
 
+  packages/auth-auth0:
+    dependencies:
+      '@mariachi/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@mariachi/auth-oidc':
+        specifier: workspace:*
+        version: link:../auth-oidc
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/server':
+        specifier: workspace:*
+        version: link:../server
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
   packages/auth-clerk:
     dependencies:
       '@clerk/backend':
@@ -467,6 +507,9 @@ importers:
       '@mariachi/core':
         specifier: workspace:*
         version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       '@mariachi/server':
         specifier: workspace:*
         version: link:../server
@@ -476,7 +519,149 @@ importers:
       svix:
         specifier: ^1
         version: 1.86.0
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
     devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/auth-cognito:
+    dependencies:
+      '@mariachi/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@aws-sdk/client-cognito-identity-provider':
+        specifier: ~3.1169.0
+        version: 3.1169.0
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/auth-descope:
+    dependencies:
+      '@mariachi/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/auth-entra:
+    dependencies:
+      '@mariachi/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/server':
+        specifier: workspace:*
+        version: link:../server
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/auth-firebase:
+    dependencies:
+      '@mariachi/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
       vitest:
         specifier: ^3
         version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
@@ -489,10 +674,19 @@ importers:
       '@mariachi/core':
         specifier: workspace:*
         version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       jose:
         specifier: ^6
         version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
     devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
       tsup:
         specifier: ^8
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
@@ -511,10 +705,53 @@ importers:
       '@mariachi/core':
         specifier: workspace:*
         version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       jose:
         specifier: ^6
         version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
     devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/auth-kinde:
+    dependencies:
+      '@mariachi/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
       tsup:
         specifier: ^8
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
@@ -533,10 +770,93 @@ importers:
       '@mariachi/core':
         specifier: workspace:*
         version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       jose:
         specifier: ^6
         version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
     devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/auth-okta:
+    dependencies:
+      '@mariachi/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@mariachi/auth-oidc':
+        specifier: workspace:*
+        version: link:../auth-oidc
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/server':
+        specifier: workspace:*
+        version: link:../server
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/auth-stytch:
+    dependencies:
+      '@mariachi/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
       tsup:
         specifier: ^8
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
@@ -555,10 +875,19 @@ importers:
       '@mariachi/core':
         specifier: workspace:*
         version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       jose:
         specifier: ^6
         version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
     devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
       '@workos-inc/node':
         specifier: ^11
         version: 11.0.0
@@ -590,6 +919,68 @@ importers:
       stripe:
         specifier: ^17
         version: 17.7.0
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/billing-paddle:
+    dependencies:
+      '@mariachi/billing':
+        specifier: workspace:*
+        version: link:../billing
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/billing-paypal:
+    dependencies:
+      '@mariachi/billing':
+        specifier: workspace:*
+        version: link:../billing
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
       tsup:
         specifier: ^8
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
@@ -1072,7 +1463,7 @@ importers:
     devDependencies:
       '@astrojs/check':
         specifier: ^0.9.11
-        version: 0.9.12(@emnapi/runtime@1.11.3)(prettier@3.8.1)(typescript@5.9.3)
+        version: 0.9.12(@emnapi/runtime@1.11.1)(prettier@3.8.1)(typescript@5.9.3)
       '@mariachi/ai':
         specifier: workspace:*
         version: link:../ai
@@ -1236,15 +1627,529 @@ importers:
         specifier: ^3.25.76
         version: 3.25.76
 
-  packages/integrations:
+  packages/integration-cal-com:
     dependencies:
       '@mariachi/core':
         specifier: workspace:*
         version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
       zod:
         specifier: ^3.24
         version: 3.25.76
     devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-calendly:
+    dependencies:
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-crisp:
+    dependencies:
+      '@mariachi/api-facade':
+        specifier: workspace:*
+        version: link:../api-facade
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/server':
+        specifier: workspace:*
+        version: link:../server
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-google-analytics:
+    dependencies:
+      '@mariachi/api-facade':
+        specifier: workspace:*
+        version: link:../api-facade
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-google-drive:
+    dependencies:
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/server':
+        specifier: workspace:*
+        version: link:../server
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-hubspot:
+    dependencies:
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/server':
+        specifier: workspace:*
+        version: link:../server
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-intercom:
+    dependencies:
+      '@mariachi/api-facade':
+        specifier: workspace:*
+        version: link:../api-facade
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-mailchimp:
+    dependencies:
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/server':
+        specifier: workspace:*
+        version: link:../server
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-pipedrive:
+    dependencies:
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-revenuecat:
+    dependencies:
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-salesforce:
+    dependencies:
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-supabase:
+    dependencies:
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-tawk-to:
+    dependencies:
+      '@mariachi/api-facade':
+        specifier: workspace:*
+        version: link:../api-facade
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-typeform:
+    dependencies:
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-zendesk:
+    dependencies:
+      '@mariachi/api-facade':
+        specifier: workspace:*
+        version: link:../api-facade
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      jose:
+        specifier: ^6
+        version: 6.2.1
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integration-zoom:
+    dependencies:
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@mariachi/server':
+        specifier: workspace:*
+        version: link:../server
+      '@mariachi/webhooks':
+        specifier: workspace:*
+        version: link:../webhooks
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
+  packages/integrations:
+    dependencies:
+      '@mariachi/communication':
+        specifier: workspace:*
+        version: link:../communication
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/database':
+        specifier: workspace:*
+        version: link:../database
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+      zod-to-json-schema:
+        specifier: ^3.24
+        version: 3.25.1(zod@3.25.76)
+    devDependencies:
+      '@mariachi/api-facade':
+        specifier: workspace:*
+        version: link:../api-facade
+      '@mariachi/database-postgres':
+        specifier: workspace:*
+        version: link:../database-postgres
+      '@mariachi/encryption':
+        specifier: workspace:*
+        version: link:../encryption
+      '@mariachi/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@opentelemetry/api':
+        specifier: ^1
+        version: 1.9.0
+      drizzle-orm:
+        specifier: ^0.38
+        version: 0.38.4(@opentelemetry/api@1.9.0)(@types/pg@8.6.1)(postgres@3.4.8)(react@19.2.4)
       tsup:
         specifier: ^8
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
@@ -1273,6 +2178,9 @@ importers:
       '@mariachi/database-postgres':
         specifier: workspace:*
         version: link:../database-postgres
+      ajv:
+        specifier: ^8.18.0
+        version: 8.18.0
       bullmq:
         specifier: ^5
         version: 5.70.1
@@ -1288,6 +2196,9 @@ importers:
       vitest:
         specifier: ^3
         version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
 
   packages/lifecycle:
     dependencies:
@@ -1904,6 +2815,10 @@ packages:
 
   '@aws-sdk/checksums@3.1002.5':
     resolution: {integrity: sha512-OHlfkNzDFjYnwNPABhwAkDTUi0HPjfsKUHJDR0bSMORpCXNzRpInPCNCIT08xKDhjaPlcLJ+2Av+Sk7hHnuC8A==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-cognito-identity-provider@3.1169.0':
+    resolution: {integrity: sha512-BDMuvX7FRc2gHsPNNje0w1bHp307XoaZQDZn02MqD4xNBxSQdpeABwBzGdxqTJEMB+IHbQCd5X5DO0M/6+rAKg==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-kms@3.1009.0':
@@ -8068,16 +8983,16 @@ snapshots:
       package-manager-detector: 1.9.0
       tinyexec: 1.3.1
 
-  '@astrojs/astro2tsx@0.1.3(@emnapi/runtime@1.11.3)':
+  '@astrojs/astro2tsx@0.1.3(@emnapi/runtime@1.11.1)':
     dependencies:
       '@emnapi/core': 1.11.3
-      '@napi-rs/wasm-runtime': 1.2.4(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)
+      '@napi-rs/wasm-runtime': 1.2.4(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.1)
     transitivePeerDependencies:
       - '@emnapi/runtime'
 
-  '@astrojs/check@0.9.12(@emnapi/runtime@1.11.3)(prettier@3.8.1)(typescript@5.9.3)':
+  '@astrojs/check@0.9.12(@emnapi/runtime@1.11.1)(prettier@3.8.1)(typescript@5.9.3)':
     dependencies:
-      '@astrojs/language-server': 2.17.3(@emnapi/runtime@1.11.3)(prettier@3.8.1)(typescript@5.9.3)
+      '@astrojs/language-server': 2.17.3(@emnapi/runtime@1.11.1)(prettier@3.8.1)(typescript@5.9.3)
       chokidar: 5.0.0
       kleur: 4.1.5
       typescript: 5.9.3
@@ -8149,9 +9064,9 @@ snapshots:
       unified: 11.0.5
       yaml: 2.9.1
 
-  '@astrojs/language-server@2.17.3(@emnapi/runtime@1.11.3)(prettier@3.8.1)(typescript@5.9.3)':
+  '@astrojs/language-server@2.17.3(@emnapi/runtime@1.11.1)(prettier@3.8.1)(typescript@5.9.3)':
     dependencies:
-      '@astrojs/astro2tsx': 0.1.3(@emnapi/runtime@1.11.3)
+      '@astrojs/astro2tsx': 0.1.3(@emnapi/runtime@1.11.1)
       '@astrojs/yaml2ts': 0.2.4
       '@volar/kit': 2.4.28(typescript@5.9.3)
       '@volar/language-core': 2.4.28
@@ -8227,6 +9142,17 @@ snapshots:
       '@aws-sdk/core': 3.981.0
       '@aws-sdk/types': 3.975.1
       '@smithy/core': 3.40.0
+      '@smithy/types': 4.20.0
+      tslib: 2.8.1
+
+  '@aws-sdk/client-cognito-identity-provider@3.1169.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.0
+      '@aws-sdk/credential-provider-node': 3.972.97
+      '@aws-sdk/types': 3.975.1
+      '@smithy/core': 3.40.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.20.0
       tslib: 2.8.1
 
@@ -8391,13 +9317,13 @@ snapshots:
 
   '@aws-sdk/credential-provider-login@3.972.20':
     dependencies:
-      '@aws-sdk/core': 3.973.20
+      '@aws-sdk/core': 3.981.0
       '@aws-sdk/nested-clients': 3.996.10
-      '@aws-sdk/types': 3.973.6
+      '@aws-sdk/types': 3.975.1
       '@smithy/property-provider': 4.2.12
       '@smithy/protocol-http': 5.3.12
       '@smithy/shared-ini-file-loader': 4.4.7
-      '@smithy/types': 4.19.0
+      '@smithy/types': 4.20.0
       tslib: 2.8.1
     transitivePeerDependencies:
       - aws-crt
@@ -8558,19 +9484,19 @@ snapshots:
     dependencies:
       '@aws-crypto/sha256-browser': 5.2.0
       '@aws-crypto/sha256-js': 5.2.0
-      '@aws-sdk/core': 3.973.20
+      '@aws-sdk/core': 3.981.0
       '@aws-sdk/middleware-host-header': 3.972.8
       '@aws-sdk/middleware-logger': 3.972.8
       '@aws-sdk/middleware-recursion-detection': 3.972.8
       '@aws-sdk/middleware-user-agent': 3.972.21
       '@aws-sdk/region-config-resolver': 3.972.8
-      '@aws-sdk/types': 3.973.6
+      '@aws-sdk/types': 3.975.1
       '@aws-sdk/util-endpoints': 3.996.5
       '@aws-sdk/util-user-agent-browser': 3.972.8
       '@aws-sdk/util-user-agent-node': 3.973.7
       '@smithy/config-resolver': 4.4.11
-      '@smithy/core': 3.35.0
-      '@smithy/fetch-http-handler': 5.3.15
+      '@smithy/core': 3.40.0
+      '@smithy/fetch-http-handler': 5.8.1
       '@smithy/hash-node': 4.2.12
       '@smithy/invalid-dependency': 4.2.12
       '@smithy/middleware-content-length': 4.2.12
@@ -8579,10 +9505,10 @@ snapshots:
       '@smithy/middleware-serde': 4.2.14
       '@smithy/middleware-stack': 4.2.12
       '@smithy/node-config-provider': 4.3.12
-      '@smithy/node-http-handler': 4.4.16
+      '@smithy/node-http-handler': 4.14.2
       '@smithy/protocol-http': 5.3.12
       '@smithy/smithy-client': 4.12.5
-      '@smithy/types': 4.19.0
+      '@smithy/types': 4.20.0
       '@smithy/url-parser': 4.2.12
       '@smithy/util-base64': 4.3.2
       '@smithy/util-body-length-browser': 4.2.2
@@ -8634,12 +9560,12 @@ snapshots:
 
   '@aws-sdk/token-providers@3.1009.0':
     dependencies:
-      '@aws-sdk/core': 3.973.20
+      '@aws-sdk/core': 3.981.0
       '@aws-sdk/nested-clients': 3.996.10
-      '@aws-sdk/types': 3.973.6
+      '@aws-sdk/types': 3.975.1
       '@smithy/property-provider': 4.2.12
       '@smithy/shared-ini-file-loader': 4.4.7
-      '@smithy/types': 4.19.0
+      '@smithy/types': 4.20.0
       tslib: 2.8.1
     transitivePeerDependencies:
       - aws-crt
@@ -9087,11 +10013,11 @@ snapshots:
   '@emnapi/runtime@1.11.1':
     dependencies:
       tslib: 2.8.1
-    optional: true
 
   '@emnapi/runtime@1.11.3':
     dependencies:
       tslib: 2.8.1
+    optional: true
 
   '@emnapi/wasi-threads@1.2.2':
     dependencies:
@@ -9625,10 +10551,10 @@ snapshots:
   '@msgpackr-extract/msgpackr-extract-win32-x64@3.0.3':
     optional: true
 
-  '@napi-rs/wasm-runtime@1.2.4(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)':
+  '@napi-rs/wasm-runtime@1.2.4(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.1)':
     dependencies:
       '@emnapi/core': 1.11.3
-      '@emnapi/runtime': 1.11.3
+      '@emnapi/runtime': 1.11.1
       '@tybys/wasm-util': 0.10.4
 
   '@napi-rs/wasm-runtime@1.2.5(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.1)':

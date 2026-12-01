@@ -157,6 +157,60 @@ describe('loadConfig', () => {
     expect(() => loadConfig({}, { env: { LOG_PRETTY: 'sometimes' } })).toThrow(/LOG_PRETTY must be true or false/);
   });
 
+  it('reads the http job backend settings, and wants https for them in production', () => {
+    const env = {
+      JOBS_ADAPTER: 'http',
+      JOBS_HTTP_URL: 'https://queue.example/v1',
+      JOBS_HTTP_KEY: 'key',
+      JOBS_HTTP_SIGNING_SECRET: 'signing',
+    };
+    expect(loadConfig({}, { env }).jobs).toMatchObject({ adapter: 'http', httpUrl: 'https://queue.example/v1', httpKey: 'key', httpSigningSecret: 'signing' });
+    expect(() => loadConfig({}, { env: { ...env, JOBS_HTTP_URL: 'not a url' } })).toThrow(ConfigError);
+    const prod = (url: string) => () => loadConfig({}, { env: { ...env, ENV: 'production', JOBS_HTTP_URL: url } });
+    expect(prod('http://queue.internal/v1')).toThrow(expect.objectContaining({ code: 'config/insecure-jobs-url' }));
+    expect(prod('http://127.0.0.1:7140/v1')).not.toThrow();
+    expect(prod('https://queue.example/v1')).not.toThrow();
+  });
+
+  it('reads an S3-compatible store from settings alone', () => {
+    const config = loadConfig(
+      {},
+      {
+        env: {
+          STORAGE_ADAPTER: 's3',
+          STORAGE_BUCKET: 'uploads',
+          STORAGE_REGION: 'auto',
+          STORAGE_ENDPOINT: 'https://acc.r2.example',
+          STORAGE_ACCESS_KEY_ID: 'key-id',
+          STORAGE_SECRET_ACCESS_KEY: 'key-secret',
+          STORAGE_PUBLIC_BASE_URL: 'https://cdn.example',
+          STORAGE_PUBLIC_PREFIX: 'public',
+        },
+      },
+    );
+    expect(config.storage).toMatchObject({
+      adapter: 's3',
+      bucket: 'uploads',
+      region: 'auto',
+      endpoint: 'https://acc.r2.example',
+      accessKeyId: 'key-id',
+      secretAccessKey: 'key-secret',
+      publicBaseUrl: 'https://cdn.example',
+      publicPrefix: 'public',
+    });
+    expect(() => loadConfig({}, { env: { STORAGE_ENDPOINT: 'not a url' } })).toThrow(ConfigError);
+  });
+
+  it('refuses a cleartext storage endpoint in production, unless it is this machine', () => {
+    const prod = (endpoint: string) => () => loadConfig({}, { env: { ENV: 'production', STORAGE_ENDPOINT: endpoint } });
+    expect(prod('http://minio.internal:9000')).toThrow(expect.objectContaining({ code: 'config/insecure-storage-endpoint' }));
+    expect(prod('https://acc.r2.example')).not.toThrow();
+    expect(prod('http://localhost:9000')).not.toThrow();
+    expect(prod('http://127.0.0.1:9000')).not.toThrow();
+    // Outside production a compose service name over http is fine
+    expect(() => loadConfig({}, { env: { ENV: 'development', STORAGE_ENDPOINT: 'http://minio:9000' } })).not.toThrow();
+  });
+
   describe('secrets in the loaded config', () => {
     const secrets = {
       DATABASE_URL: 'postgres://app:db-pass-0123456789@db.internal:5432/app',
@@ -165,6 +219,9 @@ describe('loadConfig', () => {
       SESSION_SECRET: 'session-secret-0123456789-0123456789',
       ENCRYPTION_KEY: 'encryption-key-0123456789-0123456789',
       STORAGE_SIGNING_SECRET: 'storage-signing-0123456789-0123456789',
+      JOBS_HTTP_KEY: 'jobs-http-key-0123456789',
+      JOBS_HTTP_SIGNING_SECRET: 'jobs-signing-secret-0123456789',
+      STORAGE_SECRET_ACCESS_KEY: 'storage-secret-access-0123456789',
       STRIPE_SECRET_KEY: 'sk_live_stripe_0123456789',
       STRIPE_WEBHOOK_SECRET: 'whsec_stripe_0123456789',
       RESEND_API_KEY: 're_email_key_0123456789',
@@ -196,7 +253,7 @@ describe('loadConfig', () => {
       clean(json);
       clean(JSON.stringify({ config }));
       clean(JSON.stringify(config.auth));
-      clean(JSON.stringify([config.billing, config.email, config.ai, config.search, config.storage, config.encryption]));
+      clean(JSON.stringify([config.billing, config.email, config.ai, config.search, config.storage, config.encryption, config.jobs]));
       // Shown as redacted, not dropped, and what isn't secret stays readable
       const shown = JSON.parse(json);
       expect(shown.auth).toMatchObject({ jwtSecret: REDACTED, sessionSecret: REDACTED, jwtExpiresIn: '1h' });

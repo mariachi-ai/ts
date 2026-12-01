@@ -54,6 +54,27 @@ function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, value: unknown, w
 
 let warnedNoEnvironment = false;
 
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * In production a key travels to these URLs (the storage endpoint, the jobs queue), so each must be
+ * https unless it is this machine.
+ */
+function refuseCleartextUrls(config: AppConfig): void {
+  if (config.env !== 'production') return;
+  const urls: Array<[string | undefined, string, string]> = [
+    [config.storage?.endpoint, 'STORAGE_ENDPOINT', 'config/insecure-storage-endpoint'],
+    [config.jobs?.httpUrl, 'JOBS_HTTP_URL', 'config/insecure-jobs-url'],
+  ];
+  for (const [value, setting, code] of urls) {
+    if (!value) continue;
+    const url = new URL(value);
+    if (url.protocol === 'http:' && !LOOPBACK.has(url.hostname)) {
+      throw new ConfigError(code, `${setting} must be https in production (http is allowed for localhost only)`);
+    }
+  }
+}
+
 /**
  * Loads config from env (+ optional .env) merged with `overrides`, validates it, and caches it
  * so later `useConfig()` calls return the same object.
@@ -73,6 +94,7 @@ export function loadConfig(overrides?: AppConfigInput, options: LoadConfigOption
   }
   const merged = deepMerge(fromEnv as Record<string, unknown>, (overrides ?? {}) as Record<string, unknown>);
   const config = parse(AppConfigSchema, merged, 'configuration');
+  refuseCleartextUrls(config);
 
   const read = options.env ? (k: string) => options.env?.[k] : readEnv;
   for (const [name, section] of sections) {
