@@ -1,13 +1,13 @@
 # Auth and Provider Packages
 
-How `@mariachi/auth`, `@mariachi/auth-clerk`, `@mariachi/auth-fusionauth`, `@mariachi/auth-gotrue` and `@mariachi/auth-workos` work together for authentication and multi-tenant identity.
+How `@mariachi/auth`, `@mariachi/auth-auth0`, `@mariachi/auth-clerk`, `@mariachi/auth-cognito`, `@mariachi/auth-descope`, `@mariachi/auth-fusionauth`, `@mariachi/auth-gotrue`, `@mariachi/auth-kinde` and `@mariachi/auth-workos` work together for authentication and multi-tenant identity.
 
 ## Contract, not tight coupling
 
 They are **loosely coupled** through a shared contract defined in `@mariachi/auth`:
 
 - **`ResolvedIdentity`** — Every provider returns the same shape: `userId`, `tenantId`, `scopes`, `identityType`, and optional `sessionId` / `apiKeyId`.
-- **`AuthProvider`** — Third-party providers (Clerk, FusionAuth, GoTrue, WorkOS) implement: `verify(token) → Promise<ResolvedIdentity>` and `createWebhookHandler(config) → AuthWebhookHandler`.
+- **`AuthProvider`** — Third-party providers (Clerk, Cognito, FusionAuth, GoTrue, WorkOS) implement: `verify(token) → Promise<ResolvedIdentity>` and `createWebhookHandler(config) → AuthWebhookHandler`.
 - **`IdentityClient`** (optional) — Providers whose sign-in your backend drives itself implement it too: password sign-in, the social sign-in redirect and code exchange, refresh, sign-out and user lookups. See [Headless sign-in](#headless-sign-in-identityclient).
 
 The core auth package does **not** import or depend on auth-clerk, auth-fusionauth or auth-gotrue. The provider packages depend only on `@mariachi/auth` (and `@mariachi/core`) for types and interfaces. Your app wires the chosen provider into the same middleware and context flow.
@@ -22,6 +22,7 @@ Multi-tenant auth is consistent because every provider maps its own concepts int
 | **FusionAuth** | `tid`, else `applicationId` → `tenantId` | `roles[]` → `roles` and `scopes` |
 | **GoTrue** | `org_id` (configurable, added by a custom access-token hook) → `tenantId` | `role`, `roles[]`, `org_role` → `roles`; those plus `scope` → `scopes` |
 | **WorkOS** | `org_id` → `tenantId` | `role`/`roles` → `roles`, `permissions` → `scopes` |
+| **Firebase** | none (no organizations): add one with personal tenants or tenancy | a `roles` custom claim → `roles`; no `scopes` |
 | **JWT** (core) | `tenantId` claim            | Custom claims / `scopes` |
 
 After verification, the rest of the stack (controllers, services, RBAC, tenancy) only sees `ctx.userId`, `ctx.tenantId`, and `ctx.scopes`. Authorization (`AuthorizationAdapter`) is tenant-aware: `grant(userId, role, tenantId)` and `can(identity, action, resource)` use `identity.tenantId` so roles are per-tenant.
@@ -100,10 +101,15 @@ it), so the mark comes with it.
 | Package | Role |
 |--------|------|
 | **`@mariachi/auth`** | Defines `ResolvedIdentity`, `AuthenticationAdapter`, `AuthProvider`, `AuthWebhookHandler`; provides `createAuth` (JWT, API key), `createAuthMiddleware`, `createAuthWebhookDispatcher`, RBAC. No dependency on any specific IdP. |
+| **`@mariachi/auth-auth0`** | Implements `AuthProvider` for Auth0 on `@mariachi/auth-oidc`'s verifier: issuer `https://<domain>/`, keys from `/.well-known/jwks.json`, RS256, and the API identifier as audience (or the client ID, for ID tokens); `org_id` → `tenantId`, `permissions` and `scope` → scopes, roles from a namespaced claim (`rolesClaim`). Implements `IdentityClient` (`createAuth0IdentityClient()`) on Universal Login, the Authentication API (password-realm and passwordless OTP grants, refresh-token revocation) and the Management API (a cached `client_credentials` token); Auth0's own pages reset passwords and verify addresses, so those methods are `auth/not-supported`. `Auth0WebhookController` receives event streams (a bearer token). Every call goes through `providerRequest`. See its [README](../../auth-auth0/README.md). |
 | **`@mariachi/auth-clerk`** | Implements `AuthProvider`: verifies Clerk JWTs, maps `org_id` → `tenantId`, `org_role` → scopes; provides `createClerkAuth()`, `createClerkMiddleware(provider)`, Clerk webhook handler and controller. |
+| **`@mariachi/auth-cognito`** | Implements `AuthProvider` for an Amazon Cognito user pool: verifies ID or access tokens (`tokenUse`, access by default) against the pool's JWKS, fetched through `callProvider`, with the issuer, `token_use` and the app client (`aud` or `client_id`) checked; maps `cognito:groups` → roles, `scope` → scopes, and `tenantClaim` → `tenantId`. Implements `IdentityClient` (`createCognitoIdentityClient()`): managed login at the pool's domain (PKCE, code exchange, refresh, revocation, `logoutUrl`), InitiateAuth `USER_PASSWORD_AUTH` (with `SECRET_HASH`), and users through the admin API, signed by `@aws-sdk/client-cognito-identity-provider` (an optional peer). No webhooks: Cognito runs Lambda triggers. See its [README](../../auth-cognito/README.md). |
+| **`@mariachi/auth-descope`** | Implements `AuthProvider`: verifies Descope session JWTs against the project's JWKS (RS256; any of the three `iss` forms Descope documents for the project; a refresh token refused), maps `dct` → `tenantId`, root and current-tenant `roles` and `permissions` → `roles` and `scopes`. Implements `IdentityClient` (`createDescopeIdentityClient()`) on Descope's REST API: password, emailed-code and reset-link sign-in, refresh and sign-out, and users with the management key; social sign-in belongs to Descope Flows in the browser. `descopeWebhookAuth` verifies its connectors' HMAC (`x-descope-webhook-s256`, no timestamp, so deduplication is the only replay protection), and `descopeAuthEvents` maps an Audit Webhook batch onto `AUTH_EVENT_TYPES`. See its [README](../../auth-descope/README.md). |
 | **`@mariachi/auth-fusionauth`** | Implements `AuthProvider`: verifies FusionAuth JWTs via JWKS, maps `applicationId` → `tenantId`, `roles` → scopes; provides `createFusionAuthAuth()`, `FusionAuthWebhookHandler` (sync verify with HMAC or PEM). Implements `IdentityClient` (`createFusionAuthIdentityClient()`) on the Login, OAuth, User and passwordless APIs, with `fusionAuthEmailVouched()` deciding `emailVerified`. |
 | **`@mariachi/auth-gotrue`** | Implements `AuthProvider` for GoTrue (Supabase Auth, hosted or your own): verifies access tokens against GoTrue's JWKS (ES256 by default, never HMAC) with issuer and audience (`authenticated`), maps `sub` → `userId`, `session_id` → `sessionId`, the org claim → `tenantId`, `role`/`roles`/`org_role` → `roles` and `scopes`, and keeps the whole payload (`aal`, `amr`, `act`, `is_anonymous`, …) in `claims`; a short JWKS cache (60 s) so a rotated-out key stops verifying. Provides `createGoTrueAuth()` and `GoTrueWebhookHandler` for GoTrue's HTTP hooks (Standard Webhooks: `webhook-id`, `webhook-timestamp`, `webhook-signature`, secret `v1,whsec_…`), normalized to `AUTH_EVENT_TYPES`. Set `GOTRUE_JWT_ISSUER` on GoTrue: it omits `iss` otherwise. An app that reaches GoTrue on an internal address (a sidecar, say: `http://127.0.0.1:9999`) passes `discoverIssuer: true` to read the issuer from GoTrue's `/.well-known/openid-configuration`, re-read with the JWKS. `goTrueVerifiedEmail({ url, serviceKey })` says whether the signed-in user's email address is verified without taking the user's word for it: a top-level `email_verified` claim when a hook of yours adds one, otherwise the user's record (`email_confirmed_at`, read with a service-role key), and never `user_metadata`, which a user can rewrite. A GoTrue that confirms sign-ups without sending mail is answered unverified; `requireClaim` takes only the claim, and `issuer` keeps another provider's tokens out of it. |
+| **`@mariachi/auth-kinde`** | Implements `AuthProvider`: verifies Kinde tokens against `<domain>/.well-known/jwks` (RS256, issuer, `azp` against the client id, `aud` against your API's audience, which is required: `KINDE_AUDIENCE`, or `audience: null` with a `validate`), maps `org_code` → `tenantId`, `permissions` → scopes, role keys → roles. Implements `IdentityClient` (`createKindeIdentityClient()`): Kinde's hosted sign-in (PKCE `authorizationUrl` by connection id, code exchange, refresh, revoke, `logoutUrl`) and users through the Management API with a machine-to-machine token; password and email-code sign-in happen on Kinde's pages. `kindeWebhookAuth` verifies its JWT-signed webhooks against the same keys and refuses stale timestamps; `kindeAuthEvent` normalizes them. See its [README](../../auth-kinde/README.md). |
 | **`@mariachi/auth-workos`** | Implements `AuthProvider`: verifies WorkOS AuthKit JWTs via JWKS (issuer and `client_id` checked; `audience` for tokens AuthKit issues as an OAuth server, e.g. MCP), maps `org_id` → `tenantId`, `permissions` → scopes; `WorkOSWebhookHandler` verifies `WorkOS-Signature`. Implements `IdentityClient` (`createWorkOSIdentityClient()`) on `@workos-inc/node`, an optional peer loaded on first use. |
+| **`@mariachi/auth-firebase`** | Implements `AuthProvider` for Firebase ID tokens as Firebase documents for a third-party library (RS256, Google's published keys kept for their max-age, `aud` the project id, `iss` `https://securetoken.google.com/<projectId>`, `auth_time` in the past), with `checkRevoked` to ask Firebase on each request; no Admin SDK. Implements `IdentityClient` (`createFirebaseIdentityClient()`) on the Identity Toolkit REST API: sign-in, refresh, resets and email links with the web API key, user management with the service account. No webhooks. `firebaseWebConfig()` gives the browser SDK its public config. See its [README](../../auth-firebase/README.md). |
 | **`@mariachi/auth-oidc`** | Implements `AuthProvider` for any standard OpenID Connect issuer (Auth0, Cognito, Keycloak, Entra ID, Okta, Firebase, your own): finds the keys through discovery, verifies signature, issuer and a required audience, never HMAC, over HTTPS only, and maps tenant, roles and scopes from configurable claims (`org_id`, `roles`, `scope`/`scp`/`permissions` by default; roles are not scopes unless `rolesAsScopes`); `validate` for provider-specific checks; provides `createOidcAuth()`. No webhooks and no `IdentityClient`: the provider's own page signs users in. See its [README](../../auth-oidc/README.md). |
 
 ### A local GoTrue for development
@@ -122,6 +128,7 @@ it; `mariachi dev` starts it and `mariachi doctor` checks it ([cli.md](./cli.md#
 ```ts
 import { createWorkOSIdentityClient } from '@mariachi/auth-workos';
 // or: import { createFusionAuthIdentityClient } from '@mariachi/auth-fusionauth';
+// or: import { createAuth0IdentityClient } from '@mariachi/auth-auth0';
 
 const identity = createWorkOSIdentityClient({ apiKey, clientId });
 
@@ -144,18 +151,47 @@ await identity.signOut({ sessionId: tokens.sessionId, refreshToken });
 - **Errors** are `AuthError`s: `auth/invalid-credentials`, `auth/invalid-grant` (a refused code, verifier or refresh token), `auth/rate-limited`, `auth/not-supported`, `auth/identity-provider` (unreachable or unexpected).
 - **Server-side only**: the client holds the provider's API key or client secret.
 - **Emails**: `startEmailCode`, `pendingVerificationCode` and `sendPasswordReset` return what to email when the app sends its own (`{ deliveredBy: 'app', code | token }`), `{ deliveredBy: 'provider' }` when the provider does, and `{ deliveredBy: 'nobody' }` for an address with no account (answer as if there were one). Verified-first sign-up: `startEmailCode` → `signInWithEmailCode` (the code proves the inbox) → `setPassword`.
+- **Firebase** (`emailsSentBy: 'provider'` by default, or `'app'` with the service account): Google and GitHub sign-in run in the browser through Firebase's client SDK, so `authorizationUrl` and `exchangeCode` fail with `auth/not-supported`; the API verifies the ID token the SDK gives. `signOut` does nothing at Firebase (it can't end one session); `revokeSessions(ctx, userId)` ends all of a user's. `startEmailCode` is Firebase's email link sign-in, whose `oobCode` is the code. A sign-in is never held at `email-verification`.
 - **FusionAuth** (`emailsSentBy: 'provider'` by default, or `'app'`): `sendPasswordReset`'s token is FusionAuth's `changePasswordId` (with `'provider'`, FusionAuth's forgot-password template can link to the app's page with `${changePasswordId}`), and `resetPassword` spends it on the [Change Password API](https://fusionauth.io/docs/apis/users/change-password) (FusionAuth ≥ 1.33), then names the user with the one-time password it returns ([Login API](https://fusionauth.io/docs/apis/login/authenticate-otp) with `noJWT`, which FusionAuth records as a login). A sign-in held at `email-verification` gets a `pendingToken` only when the tenant's email verification strategy is `FormField` (a code to type; FusionAuth ≥ 1.27): with `'provider'` it names the verification whose code FusionAuth emailed, with `'app'` the sign-in starts a new one without FusionAuth's email ([Resend Verification](https://fusionauth.io/docs/apis/users/resend-verification) with `sendVerifyEmail=false`, which ends the old code) and `pendingVerificationCode` returns its code. The token is sealed with a key derived from `clientSecret`. `verifyEmailAndSignIn` checks the code on the [Verify Email API](https://fusionauth.io/docs/apis/users/verify-email), then signs the user in through the [passwordless API](https://fusionauth.io/docs/apis/passwordless), so the application needs passwordless login enabled.
+
+## What each call to a provider records
+
+Every call an auth package makes to its provider goes through `callProvider` from
+`@mariachi/integrations` ([integrations.md](./integrations.md)): one CLIENT span named
+`<provider> <operation>` (`workos authenticate.password`, `fusionauth users.get`, `clerk jwks.get`,
+`gotrue settings.get`, `oidc discovery.get`), the calls and duration metrics, and retries of
+`rate-limited` and `unavailable` failures (a POST or PATCH only of a rate limit, unless the provider
+takes an idempotency key). No retry waits past the caller's deadline (a key fetch's or discovery's
+timeout), and the identity clients' calls, which hold a user's request open, wait at most two seconds
+between attempts: a longer `Retry-After` fails at once as `auth/rate-limited`. The spans carry the operation, the host, the method, the status and the
+error category, never a body, a token, an email address, a user id or a URL. The operations are in
+each package's `contract.json`.
+
+- **Fetching the keys is a call; checking a token is not.** `jwks.get` happens when the keys aren't
+  cached yet, when the cache expires, and when a token names a key not seen before. Clerk with
+  `CLERK_JWT_KEY` calls nothing.
+- **Errors stay the port's**: a failed call is an `AuthError` (`auth/invalid-token`,
+  `auth/identity-provider`, …) with the status and category in its metadata; the provider's
+  failure names the span.
+- **No tenant on these spans**: `AuthProvider.verify` and `IdentityClient`'s methods carry no
+  context.
+- Pass the container's tracer and metrics as the last argument of each factory
+  (`createWorkOSIdentityClient(config, { tracer, metrics })`); without them, spans go through
+  `@opentelemetry/api` when it's installed.
 
 ## Webhooks
 
-- **Auth webhook flow** — `createAuthWebhookDispatcher` (from `@mariachi/auth`) takes any `AuthWebhookHandler`. Clerk, FusionAuth, GoTrue and WorkOS each provide a handler via `provider.createWebhookHandler({ secret })`. The dispatcher verifies the webhook (using the handler), normalizes the event to `AuthWebhookEvent`, and calls communication procedures (e.g. `auth.user.created`). Same flow for every provider; only the verification and event parsing are provider-specific.
+- **Auth webhook flow** — `createAuthWebhookDispatcher` (from `@mariachi/auth`) takes any `AuthWebhookHandler`. Auth0, Clerk, FusionAuth, GoTrue and WorkOS each provide a handler via `provider.createWebhookHandler({ secret })`. The dispatcher verifies the webhook (using the handler), normalizes the event to `AuthWebhookEvent`, and calls communication procedures (e.g. `auth.user.created`). Same flow for every provider; only the verification and event parsing are provider-specific. Firebase sends no webhooks (its blocking functions are Cloud Functions), so its `createWebhookHandler` fails with `auth/not-supported`.
 
 Every provider's handler follows two rules. The event id that dedup uses is one the signature
 covers, never a header a replay could change. And the tenant an event runs in comes from the signed
-body. An event whose tenant is in the reserved personal-tenant namespace is refused by the dispatcher.
+body. An event whose tenant is in the reserved personal-tenant namespace is refused by the dispatcher. Auth0's event
+streams sign nothing: the bearer token is the only check and vouches for the whole delivery, so
+keep it as secret as a signing key.
 
 | Provider | Signature | Event id | Tenant |
 | --- | --- | --- | --- |
+| Auth0 | None: `Authorization: Bearer <token>` with the event stream's token | The body's `id` (`evt_…`) | None (user events) |
 | Clerk | Svix: HMAC over id, timestamp and body | `svix-id` (signed) | The body's organization, for organization events |
 | FusionAuth | A signed JWT holding the body's sha256 | The body's event id, else a digest of the body | The body's `tenantId` |
 | GoTrue | Standard Webhooks: HMAC over id, timestamp and body | `webhook-id` (signed) | The org claim in the body's claims |
