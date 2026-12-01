@@ -77,6 +77,7 @@
 
 | Package | Status | What it is | Use it when | Entry points |
 | --- | --- | --- | --- | --- |
+| [`@mariachi/integration-supabase`](../../integration-supabase/README.md) | alpha | Supabase: Edge Functions, Auth's admin API and signed Auth Hooks, and the settings that point database-postgres, auth-gotrue and storage at a project. | An app whose database, auth or storage live in a Supabase project, or that calls its Edge Functions | `createSupabase`, `supabaseAuthHookAuth`, `supabaseDatabaseConfig`, `supabaseAuthConfig`, `supabaseStorageConfig` |
 | [`@mariachi/integration-typeform`](../../integration-typeform/README.md) | alpha | Typeform: forms, their responses and signed webhooks, each answer read by its field's ref. | Reading Typeform responses, or receiving them as they're submitted | `createTypeform`, `typeformWebhookAuth`, `answersByRef` |
 
 ## Design
