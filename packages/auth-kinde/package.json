@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/auth-kinde",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Kinde: token verification through its JWKS, sign-in through its hosted pages (PKCE code exchange, refresh, revoke), users through the Management API, and JWT-signed webhooks.",
   "repository": {
     "type": "git",

@@ -1,5 +1,27 @@
 # @mariachi/webhooks
 
+## 0.2.0
+
+### Minor Changes
+
+- 72a1580: `WebhookServer` takes a `tracer` and gives each delivery a SERVER span named `<provider> webhook`, with `mariachi.integration`, the event type when the route says how to read it (`eventType: (payload) => payload.type`), and a status that says whether the delivery was accepted. `VerifiedWebhookAuth` is exported, with its `Secrets` and `Verified` types, for a sender with a scheme of its own; its `verify` may be async (a body checked against a provider's published keys), and its `provider` is public. An authenticator can answer a sender's endpoint check (Graph's `validationToken`, Okta's challenge) in `handshake(req, ctx)`, before `auth`. Every webhook route answers a sender's `HEAD` check of its address with an empty 200 (Intercom validates URLs that way), without authenticating or dispatching anything.
+
+### Patch Changes
+
+- Updated dependencies [fb0b344]
+- Updated dependencies [0f99b77]
+- Updated dependencies [c429582]
+- Updated dependencies [a162135]
+- Updated dependencies [af2fd73]
+- Updated dependencies [d957338]
+- Updated dependencies [1613fb7]
+  - @mariachi/core@0.2.0
+  - @mariachi/database@0.2.0
+  - @mariachi/observability@0.2.0
+  - @mariachi/jobs@0.2.0
+  - @mariachi/communication@0.2.0
+  - @mariachi/server@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes

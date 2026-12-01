@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-google-analytics",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Google Analytics 4: the page tag with Consent Mode v2, server events through the Measurement Protocol, and reports through the Data API.",
   "repository": {
     "type": "git",

@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-mailchimp",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Mailchimp's Marketing API: an app's newsletter audience, with double opt-in subscribe, tags, merge fields and signed webhooks.",
   "repository": {
     "type": "git",

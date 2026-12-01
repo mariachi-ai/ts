@@ -1,5 +1,22 @@
 # @mariachi/observability
 
+## 0.2.0
+
+### Minor Changes
+
+- a162135: Integrations: one way to call a provider. `callProvider` and `providerRequest` give every call one CLIENT span with a fixed set of attributes, the calls and duration metrics, and retries of rate limits and outages that honour `Retry-After`, never waiting longer than `retry.maxDelayMs` (10 s by default: a provider asking for longer fails at once, with `retryAfterMs` set) or past the caller's `signal`. `ProviderError` carries one of seven categories. `@mariachi/integrations/testing` has `scriptedFetch` and `assertProviderSpans`.
+
+  Core: `TracerAdapter.startSpan` takes an optional `{ kind }`, and `Span` an optional `addEvent`. The OpenTelemetry and test tracers support both.
+
+- d957338: `bootstrap` no longer starts a second OpenTelemetry SDK over one that is already registered, for example by a `--require` preload. It logs "An OpenTelemetry SDK is already registered; using it", and Mariachi's spans go to that SDK. Without `@opentelemetry/sdk-node` and `@opentelemetry/exporter-trace-otlp-http` installed, a tracing endpoint no longer stops the app from starting: it warns that spans are not exported. `@mariachi/observability` exports `openTelemetryRegistered()`, the check it uses.
+
+### Patch Changes
+
+- Updated dependencies [fb0b344]
+- Updated dependencies [c429582]
+- Updated dependencies [a162135]
+  - @mariachi/core@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes
