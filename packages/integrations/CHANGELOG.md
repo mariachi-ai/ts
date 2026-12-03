@@ -1,5 +1,13 @@
 # @mariachi/integrations
 
+## 0.3.0
+
+### Patch Changes
+
+- @mariachi/communication@0.3.0
+- @mariachi/core@0.3.0
+- @mariachi/database@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

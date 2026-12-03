@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-typeform",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Typeform: forms, their responses and signed webhooks, each answer read by its field's ref.",
   "repository": {
     "type": "git",

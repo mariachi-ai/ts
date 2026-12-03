@@ -1,5 +1,16 @@
 # @mariachi/webhooks
 
+## 0.3.0
+
+### Patch Changes
+
+- @mariachi/communication@0.3.0
+- @mariachi/core@0.3.0
+- @mariachi/database@0.3.0
+- @mariachi/jobs@0.3.0
+- @mariachi/observability@0.3.0
+- @mariachi/server@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

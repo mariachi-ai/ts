@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/auth-entra",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Microsoft Entra ID and Entra External ID: access tokens checked against the tenant's keys, sign-in with PKCE, users through Microsoft Graph, and Graph change notifications for users.",
   "repository": {
     "type": "git",

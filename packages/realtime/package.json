@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/realtime",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "WebSockets with channel authorization, heartbeats, presence and cross-instance fanout.",
   "repository": {
     "type": "git",

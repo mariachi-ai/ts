@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-intercom",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Intercom: the Messenger on the app's pages with a signed identity, contacts, companies, events and conversations through the REST API, and signed webhooks.",
   "repository": {
     "type": "git",

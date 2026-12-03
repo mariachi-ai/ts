@@ -1,5 +1,19 @@
 # @mariachi/testing
 
+## 0.3.0
+
+### Patch Changes
+
+- @mariachi/ai@0.3.0
+- @mariachi/cache@0.3.0
+- @mariachi/core@0.3.0
+- @mariachi/database@0.3.0
+- @mariachi/events@0.3.0
+- @mariachi/jobs@0.3.0
+- @mariachi/notifications@0.3.0
+- @mariachi/search@0.3.0
+- @mariachi/storage@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

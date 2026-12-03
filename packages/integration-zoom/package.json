@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-zoom",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Zoom: meetings for a booking, their recordings and transcripts, and signed webhooks, through a Server-to-Server OAuth app.",
   "repository": {
     "type": "git",

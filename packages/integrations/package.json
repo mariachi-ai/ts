@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integrations",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Third-party providers, one way: every call through callProvider (one span, metrics, retries on rate limits), typed errors by category, contracts, a callable registry, per-tenant credentials, and end users' OAuth connections, encrypted and refreshed.",
   "repository": {
     "type": "git",

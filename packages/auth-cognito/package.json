@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/auth-cognito",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Amazon Cognito user pools: ID and access token verification through the pool's JWKS, and an IdentityClient for managed login, password sign-in and users.",
   "repository": {
     "type": "git",
