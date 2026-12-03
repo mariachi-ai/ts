@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-cal-com",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Cal.com: event types, free slots, bookings and signed booking webhooks, with booking links and slots in UTC.",
   "repository": {
     "type": "git",

@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-supabase",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Supabase: Edge Functions, Auth's admin API and signed Auth Hooks, and the settings that point database-postgres, auth-gotrue and storage at a project.",
   "repository": {
     "type": "git",

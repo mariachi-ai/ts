@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-salesforce",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Salesforce: contacts, accounts, opportunities and leads over the REST API, safe SOQL, and a shared-secret webhook for flows.",
   "repository": {
     "type": "git",

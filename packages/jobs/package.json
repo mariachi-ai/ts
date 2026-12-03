@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/jobs",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Background jobs and cron on BullMQ or Postgres, with context propagation, retries, dedup and a dead-letter queue.",
   "repository": {
     "type": "git",

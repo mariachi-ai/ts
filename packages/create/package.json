@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/create",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Project scaffolding, generators and architecture validation used by the CLI.",
   "repository": {
     "type": "git",

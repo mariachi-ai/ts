@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/auth-descope",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Descope: session JWT verification through its JWKS, users, sessions, passwords and email codes through its REST API with a management key, and HMAC-signed connector webhooks.",
   "repository": {
     "type": "git",

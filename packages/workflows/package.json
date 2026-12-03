@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/workflows",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Durable workflows with deterministic replay, sleeps, signals, keyed concurrency, versioning, and swappable adapters (memory, Postgres, Restate, HTTP).",
   "repository": {
     "type": "git",

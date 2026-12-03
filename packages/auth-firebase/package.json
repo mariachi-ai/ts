@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/auth-firebase",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Firebase Authentication: ID tokens verified against Google's published keys, and an IdentityClient for headless sign-in and user management over its REST APIs, without the Admin SDK.",
   "repository": {
     "type": "git",
