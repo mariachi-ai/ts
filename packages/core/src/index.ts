@@ -26,6 +26,7 @@ export {
   EventsError,
   RealtimeError,
   JobsError,
+  WorkflowsError,
   RateLimitError,
   TenancyError,
   AuditError,

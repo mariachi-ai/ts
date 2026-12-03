@@ -93,6 +93,13 @@ export class JobsError extends MariachiError {
   }
 }
 
+export class WorkflowsError extends MariachiError {
+  constructor(code: string, message: string, metadata?: Record<string, unknown>) {
+    super(code, message, metadata);
+    this.name = 'WorkflowsError';
+  }
+}
+
 export class RateLimitError extends MariachiError {
   constructor(code: string, message: string, metadata?: Record<string, unknown>) {
     super(code, message, metadata);
