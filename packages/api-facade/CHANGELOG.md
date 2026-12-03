@@ -1,5 +1,15 @@
 # @mariachi/api-facade
 
+## 0.3.0
+
+### Patch Changes
+
+- @mariachi/communication@0.3.0
+- @mariachi/core@0.3.0
+- @mariachi/observability@0.3.0
+- @mariachi/rate-limit@0.3.0
+- @mariachi/server@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

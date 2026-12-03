@@ -1,5 +1,20 @@
 # @mariachi/schema
 
+## 0.3.0
+
+### Patch Changes
+
+- @mariachi/ai@0.3.0
+- @mariachi/audit@0.3.0
+- @mariachi/auth@0.3.0
+- @mariachi/billing@0.3.0
+- @mariachi/config@0.3.0
+- @mariachi/database@0.3.0
+- @mariachi/events@0.3.0
+- @mariachi/jobs@0.3.0
+- @mariachi/notifications@0.3.0
+- @mariachi/webhooks@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes

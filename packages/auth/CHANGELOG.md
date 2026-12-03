@@ -1,5 +1,14 @@
 # @mariachi/auth
 
+## 0.3.0
+
+### Patch Changes
+
+- @mariachi/cache@0.3.0
+- @mariachi/communication@0.3.0
+- @mariachi/core@0.3.0
+- @mariachi/database@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes

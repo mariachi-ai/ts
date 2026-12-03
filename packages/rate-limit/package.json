@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/rate-limit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Rate limiting on Redis, Postgres or memory: sliding window, fixed window and token bucket, with per-tenant tiers.",
   "repository": {
     "type": "git",

@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-hubspot",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "HubSpot CRM: contacts, companies, deals, notes and their associations, with signed webhooks and the three operations every Mariachi CRM shares.",
   "repository": {
     "type": "git",

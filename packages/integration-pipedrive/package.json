@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/integration-pipedrive",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Pipedrive: persons, organizations, deals, stages and notes, the shared CRM helpers, and webhooks checked by HTTP Basic auth.",
   "repository": {
     "type": "git",

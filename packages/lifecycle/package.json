@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/lifecycle",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Composition root: bootstrap, ordered startup and shutdown, liveness/readiness/startup health.",
   "repository": {
     "type": "git",

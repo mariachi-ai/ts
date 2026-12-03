@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/auth-stytch",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Stytch (Consumer): session JWTs checked locally against the project's JWKS, an IdentityClient for passwords, email codes, Google and GitHub sign-in and users, and its Svix-signed webhooks.",
   "repository": {
     "type": "git",

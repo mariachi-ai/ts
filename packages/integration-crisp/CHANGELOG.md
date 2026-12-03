@@ -1,5 +1,15 @@
 # @mariachi/integration-crisp
 
+## 0.3.0
+
+### Patch Changes
+
+- @mariachi/api-facade@0.3.0
+- @mariachi/core@0.3.0
+- @mariachi/integrations@0.3.0
+- @mariachi/server@0.3.0
+- @mariachi/webhooks@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
