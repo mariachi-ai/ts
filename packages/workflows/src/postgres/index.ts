@@ -693,8 +693,17 @@ export class PostgresWorkflowAdapter implements WorkflowBackend {
                     WHERE live.scope_key = r.scope_key
                       AND live.workflow_name = r.workflow_name
                       AND live.run_key = r.run_key
-                      AND live.state IN ('running', 'sleeping', 'waiting')
                       AND live.id <> r.id
+                      AND (
+                        live.state IN ('running', 'sleeping', 'waiting')
+                        OR (
+                          live.state = 'queued'
+                          AND (
+                            live.created_at < r.created_at
+                            OR (live.created_at = r.created_at AND live.id < r.id)
+                          )
+                        )
+                      )
                   )
                 )
               )
