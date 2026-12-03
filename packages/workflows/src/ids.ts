@@ -3,27 +3,59 @@ import type { WorkflowScope } from './types';
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-/** Generates a monotonic-ish Crockford base32 ULID string (26 chars). */
+let lastUlidTime = -1;
+const lastUlidRand = new Uint8Array(16);
+
+/** Generates a strictly monotonic Crockford base32 ULID string (26 chars). */
 export function ulid(nowMs = Date.now()): string {
-  let time = Math.max(0, Math.floor(nowMs));
-  let timePart = '';
-  for (let i = 0; i < 10; i++) {
-    timePart = CROCKFORD[time % 32] + timePart;
-    time = Math.floor(time / 32);
-  }
-  const rand = randomBytes(10);
-  let randPart = '';
-  let acc = 0;
-  let bits = 0;
-  for (const byte of rand) {
-    acc = (acc << 8) | byte;
-    bits += 8;
-    while (bits >= 5 && randPart.length < 16) {
-      bits -= 5;
-      randPart += CROCKFORD[(acc >>> bits) & 31];
+  const inputTime = Math.max(0, Math.floor(nowMs));
+  let time = inputTime;
+
+  if (time <= lastUlidTime) {
+    // Same millisecond (or clock went backwards): keep last timestamp and increment the 80-bit random tail.
+    time = lastUlidTime;
+    let carry = 1;
+    for (let i = 15; i >= 0 && carry > 0; i--) {
+      const next = lastUlidRand[i] + carry;
+      if (next >= 32) {
+        lastUlidRand[i] = 0;
+        carry = 1;
+      } else {
+        lastUlidRand[i] = next;
+        carry = 0;
+      }
     }
+    if (carry > 0) {
+      time = lastUlidTime + 1;
+      lastUlidTime = time;
+    }
+  } else {
+    lastUlidTime = time;
+    const rand = randomBytes(10);
+    let acc = 0;
+    let bits = 0;
+    let outIdx = 0;
+    for (const byte of rand) {
+      acc = (acc << 8) | byte;
+      bits += 8;
+      while (bits >= 5 && outIdx < 16) {
+        bits -= 5;
+        lastUlidRand[outIdx++] = (acc >>> bits) & 31;
+      }
+    }
+    while (outIdx < 16) lastUlidRand[outIdx++] = 0;
   }
-  while (randPart.length < 16) randPart += '0';
+
+  let timePart = '';
+  let t = time;
+  for (let i = 0; i < 10; i++) {
+    timePart = CROCKFORD[t % 32] + timePart;
+    t = Math.floor(t / 32);
+  }
+  let randPart = '';
+  for (let i = 0; i < 16; i++) {
+    randPart += CROCKFORD[lastUlidRand[i]];
+  }
   return `${timePart}${randPart}`;
 }
 
