@@ -2645,6 +2645,37 @@ importers:
         specifier: ^3
         version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
 
+  packages/workflows:
+    dependencies:
+      '@mariachi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mariachi/database':
+        specifier: workspace:*
+        version: link:../database
+      '@restatedev/restate-sdk':
+        specifier: '>=1.5.0 <2'
+        version: 1.18.4
+      zod:
+        specifier: ^3.24
+        version: 3.25.76
+    devDependencies:
+      '@mariachi/database-postgres':
+        specifier: workspace:*
+        version: link:../database-postgres
+      drizzle-orm:
+        specifier: ^0.38
+        version: 0.38.4(@opentelemetry/api@1.9.0)(@types/pg@8.6.1)(postgres@3.4.8)(react@19.2.4)
+      tsup:
+        specifier: ^8
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.31)(typescript@5.9.3)(yaml@2.9.1)
+      typescript:
+        specifier: ^5.7
+        version: 5.9.3
+      vitest:
+        specifier: ^3
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@22.19.11)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1)
+
 packages:
 
   '@ai-sdk/anthropic@4.0.61':
@@ -4637,6 +4668,12 @@ packages:
     peerDependencies:
       react: ^18.0 || ^19.0 || ^19.0.0-rc
       react-dom: ^18.0 || ^19.0 || ^19.0.0-rc
+
+  '@restatedev/restate-sdk-core@1.18.4':
+    resolution: {integrity: sha512-HOveTHC9cKYBXfbkZm5C6Swm2P8Pzn+hFZRAJcFHvTRbrxrdk0eTEdJK1CgO8n8+sidLf0TjXzE9UMf4LAnhsg==}
+
+  '@restatedev/restate-sdk@1.18.4':
+    resolution: {integrity: sha512-zdKPdJv/eHfvlyau6gP318s0iiIGjkFzCzZ0++ljmDMZco63etbfVeAj2G+0egrnHHW/3LoJ+k6C0FLJYaW2dA==}
 
   '@rolldown/binding-android-arm-eabi@1.2.15':
     resolution: {integrity: sha512-aLcgK9gIJ3YRvrrtfSBbRa27F5WrpiTaPulnFpsHPxpUHgFlSgnU4854MHwoRGEBhfRJDWCS2WQ7lIjskE9Olw==}
@@ -11170,6 +11207,12 @@ snapshots:
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
       react-promise-suspense: 0.3.4
+
+  '@restatedev/restate-sdk-core@1.18.4': {}
+
+  '@restatedev/restate-sdk@1.18.4':
+    dependencies:
+      '@restatedev/restate-sdk-core': 1.18.4
 
   '@rolldown/binding-android-arm-eabi@1.2.15':
     optional: true

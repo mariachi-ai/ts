@@ -1,0 +1,103 @@
+{
+  "name": "@mariachi/workflows",
+  "version": "0.1.0",
+  "description": "Durable workflows with deterministic replay, sleeps, signals, keyed concurrency, versioning, and swappable adapters (memory, Postgres, Restate, HTTP).",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mariachi-ai/ts.git",
+    "directory": "packages/workflows"
+  },
+  "mariachi": {
+    "category": "async",
+    "status": "beta",
+    "useWhen": "Multi-step processes that must survive crashes, sleep across restarts, or wait for external signals",
+    "entry": [
+      "defineWorkflow",
+      "createWorkflowEngine",
+      "DefaultWorkflows",
+      "createPostgresWorkflowEngine",
+      "createRestateWorkflowEngine",
+      "createHttpWorkflowEngine"
+    ]
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "import": "./dist/schema.js",
+      "require": "./dist/schema.cjs"
+    },
+    "./postgres": {
+      "types": "./dist/postgres.d.ts",
+      "import": "./dist/postgres.js",
+      "require": "./dist/postgres.cjs"
+    },
+    "./restate": {
+      "types": "./dist/restate.d.ts",
+      "import": "./dist/restate.js",
+      "require": "./dist/restate.cjs"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "import": "./dist/http.js",
+      "require": "./dist/http.cjs"
+    },
+    "./conformance": {
+      "types": "./dist/conformance.d.ts",
+      "import": "./dist/conformance.js",
+      "require": "./dist/conformance.cjs"
+    }
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist .turbo",
+    "lint": "biome lint src",
+    "test:unit": "vitest run --passWithNoTests",
+    "test:integration": "vitest run --config vitest.integration.config.ts --passWithNoTests",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@mariachi/core": "workspace:*",
+    "@mariachi/database": "workspace:*",
+    "zod": "^3.24"
+  },
+  "peerDependencies": {
+    "@mariachi/database-postgres": "workspace:>=0.0.5 <1",
+    "@restatedev/restate-sdk": ">=1.5.0 <2",
+    "drizzle-orm": "^0.38"
+  },
+  "peerDependenciesMeta": {
+    "@mariachi/database-postgres": {
+      "optional": true
+    },
+    "@restatedev/restate-sdk": {
+      "optional": true
+    },
+    "drizzle-orm": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "typescript": "^5.7",
+    "tsup": "^8",
+    "vitest": "^3",
+    "@mariachi/database-postgres": "workspace:*",
+    "drizzle-orm": "^0.38"
+  }
+}
