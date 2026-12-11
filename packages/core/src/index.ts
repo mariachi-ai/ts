@@ -26,6 +26,7 @@ export {
   EventsError,
   RealtimeError,
   JobsError,
+  WorkflowsError,
   RateLimitError,
   TenancyError,
   AuditError,
@@ -86,6 +87,8 @@ export {
 
 export {
   type Span,
+  type SpanKind,
+  type SpanOptions,
   type TracerAdapter,
   type MetricsAdapter,
   type Instrumentable,

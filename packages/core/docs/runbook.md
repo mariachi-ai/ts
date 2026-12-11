@@ -43,6 +43,8 @@ fail the boot with `ConfigError`.
 | `DATABASE_URL`, `DATABASE_POOL_MAX` | Postgres, and the most connections the pool opens | none, 10 |
 | `DATABASE_POOL_MIN` | Not used: the driver opens connections on demand and closes idle ones. Kept so existing environments still load | 2 |
 | `REDIS_URL` | Redis for cache, jobs, events, rate limits, realtime | none |
+| `JOBS_ADAPTER` | which job backend the app picks (`config.jobs.adapter`) | the app chooses |
+| `JOBS_HTTP_URL`, `JOBS_HTTP_KEY`, `JOBS_HTTP_SIGNING_SECRET` | the `http` job backend: the remote queue's `/v1` URL (https in production), its key, and the secret that signs its calls to `POST /_jobs/run` | none |
 | `RATE_LIMIT_ADAPTER` | where `createRateLimiter` counts: `memory`, `redis` or `postgres` (the `rate_limit_buckets` table) | the app chooses |
 | `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_EXPIRES_IN`, `SESSION_SECRET` | auth (secrets are at least 32 chars) | none, `1h` for expiry |
 | `ENCRYPTION_ADAPTER`, `ENCRYPTION_KEY`, `ENCRYPTION_KEY_VERSION` | encryption: the local key and which generation it is (its key id) | `local`, none, 1 |
@@ -51,6 +53,8 @@ fail the boot with `ConfigError`.
 | `LOG_PRETTY` | human-readable log lines for a terminal; needs `pino-pretty` installed. Not for production | off |
 | `STORAGE_ADAPTER`, `STORAGE_BUCKET`, `STORAGE_REGION`, `STORAGE_BASE_PATH` | file storage | `local`, none, none, none |
 | `STORAGE_SIGNING_SECRET`, `STORAGE_PUBLIC_BASE_URL` | the local adapter's URL-signing secret (32+ characters) and where public objects are served from | none |
+| `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` | an S3-compatible service's URL (path-style follows) and its keys, both or neither | none |
+| `STORAGE_PUBLIC_PREFIX` | the only key prefix `publicUrl` serves, e.g. `public` | none |
 | `TRACING_ADAPTER`, `OTEL_EXPORTER_OTLP_ENDPOINT` / `..._TRACES_ENDPOINT` | OpenTelemetry tracing. `bootstrap` starts an SDK that exports to the endpoint (needs `@opentelemetry/sdk-node` and `@opentelemetry/exporter-trace-otlp-http`), unless one is already registered, for example by a `--require` preload: then Mariachi's spans go to that one. Without the SDK packages it warns and starts without exporting | off |
 | `METRICS_ADAPTER`, `METRICS_PREFIX`, `ERRORS_ADAPTER`, `SENTRY_DSN` | metrics and error tracking | noop |
 | `EMAIL_*` (`EMAIL_ADAPTER`, `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_API_URL`), `RESEND_API_KEY`, `SMTP_URL`, `STRIPE_*`, `SEARCH_ADAPTER`, `TYPESENSE_*`, `AI_*`, `OPENAI_API_KEY` | domain packages | see each package |

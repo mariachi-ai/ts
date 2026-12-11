@@ -55,7 +55,7 @@ export function createAI(config: AIConfig & {
 
   const tools = new ToolRegistry();
   // The registry is where a session finds its tools, so `ai.registerTool` is all a tool needs
-  const sessions = new SessionManager(adapter, config.sessions, config.onPersistError, tools);
+  const sessions = new SessionManager(adapter, config.sessions, config.onPersistError, tools, { maxOutputTokens: config.maxOutputTokens });
   const prompts = new PromptRegistry();
   const store = config.sessions;
   const telemetry = new AITelemetryTracker(config.persistTelemetry ?? (store?.recordTelemetry ? (entry) => store.recordTelemetry?.(entry) : undefined));

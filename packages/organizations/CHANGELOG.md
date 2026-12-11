@@ -1,5 +1,25 @@
 # @mariachi/organizations
 
+## 0.3.0
+
+### Patch Changes
+
+- @mariachi/communication@0.3.0
+- @mariachi/core@0.3.0
+- @mariachi/database@0.3.0
+
+## 0.2.0
+
+### Patch Changes
+
+- Updated dependencies [fb0b344]
+- Updated dependencies [0f99b77]
+- Updated dependencies [c429582]
+- Updated dependencies [a162135]
+  - @mariachi/core@0.2.0
+  - @mariachi/database@0.2.0
+  - @mariachi/communication@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes

@@ -62,12 +62,34 @@ export const AppConfigSchema = z.object({
       kmsKeyId: z.string().optional(),
     })
     .optional(),
+  /**
+   * The job backend's settings. `adapter` (`JOBS_ADAPTER`) is the app's to act on; the http backend
+   * (`adapter: 'http'`) reads the rest.
+   */
+  jobs: z
+    .object({
+      adapter: z.string().optional(),
+      /** The remote queue's API, ending in `/v1` (`JOBS_HTTP_URL`). */
+      httpUrl: z.string().url().optional(),
+      /** Sent to the queue as a Bearer token (`JOBS_HTTP_KEY`). */
+      httpKey: secret(z.string().min(1)).optional(),
+      /** Checks the queue's signature on `POST /_jobs/run` (`JOBS_HTTP_SIGNING_SECRET`). */
+      httpSigningSecret: secret(z.string().min(1)).optional(),
+    })
+    .optional(),
   storage: z
     .object({
       adapter: z.string().default('local'),
       bucket: z.string().optional(),
       region: z.string().optional(),
       basePath: z.string().optional(),
+      /** An S3-compatible service's URL (`STORAGE_ENDPOINT`), such as R2 or MinIO. Path-style addressing follows. */
+      endpoint: z.string().url().optional(),
+      /** Static S3 credentials (`STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`); without them the AWS SDK finds its own. */
+      accessKeyId: secret(z.string()).optional(),
+      secretAccessKey: secret(z.string()).optional(),
+      /** When set (`STORAGE_PUBLIC_PREFIX`, e.g. `public`), `publicUrl` refuses keys outside this prefix. */
+      publicPrefix: z.string().optional(),
       /** Signs the local adapter's URLs (`STORAGE_SIGNING_SECRET`). */
       signingSecret: secret(z.string().min(32)).optional(),
       /** Where public objects are served from, e.g. a CDN or `/api/storage` (`STORAGE_PUBLIC_BASE_URL`). */
@@ -108,6 +130,8 @@ export const AppConfigSchema = z.object({
       model: z.string().optional(),
       /** Tried in order on the primary provider when the model fails. */
       fallbackModels: z.array(z.string()).optional(),
+      /** The most a reply may write unless a session or call says less (`AI_MAX_OUTPUT_TOKENS`, `createAI`'s `maxOutputTokens`). */
+      maxOutputTokens: z.number().int().positive().optional(),
       /** For `AnthropicAdapter`, as the primary or a fallback provider. */
       anthropicApiKey: secret(z.string()).optional(),
       /** USD per 1K tokens, merged over the built-in table. Keys match model ids or their prefixes. */
