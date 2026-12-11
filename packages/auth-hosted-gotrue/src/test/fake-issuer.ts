@@ -40,11 +40,16 @@ export class FakeIssuer {
         res.end(JSON.stringify({ keys: this.keys.map((k) => k.jwk) }));
         return;
       }
-      const chunks: Buffer[] = [];
-      for await (const chunk of req) chunks.push(chunk as Buffer);
-      const body = Buffer.concat(chunks);
-      this.requests.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers, body });
-      await this.handler(req, res, body);
+      try {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(chunk as Buffer);
+        const body = Buffer.concat(chunks);
+        this.requests.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers, body });
+        await this.handler(req, res, body);
+      } catch {
+        // The proxy cut the request off (a body over its limit, a visitor gone): as a real service, drop it
+        res.destroy();
+      }
     });
     await new Promise<void>((resolve) => this.server!.listen(0, '127.0.0.1', resolve));
     this.issuer = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}/t/${this.tenant}`;
