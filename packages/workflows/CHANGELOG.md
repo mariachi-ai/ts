@@ -1,5 +1,13 @@
 # @mariachi/workflows
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [3c6e48d]
+  - @mariachi/core@0.4.0
+  - @mariachi/database@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

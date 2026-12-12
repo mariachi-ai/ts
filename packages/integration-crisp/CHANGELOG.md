@@ -1,5 +1,16 @@
 # @mariachi/integration-crisp
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [3c6e48d]
+  - @mariachi/core@0.4.0
+  - @mariachi/api-facade@0.4.0
+  - @mariachi/integrations@0.4.0
+  - @mariachi/server@0.4.0
+  - @mariachi/webhooks@0.4.0
+
 ## 0.3.0
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @mariachi/webhooks
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [3c6e48d]
+  - @mariachi/core@0.4.0
+  - @mariachi/communication@0.4.0
+  - @mariachi/database@0.4.0
+  - @mariachi/jobs@0.4.0
+  - @mariachi/observability@0.4.0
+  - @mariachi/server@0.4.0
+
 ## 0.3.0
 
 ### Patch Changes

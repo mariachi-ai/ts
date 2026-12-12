@@ -1,5 +1,11 @@
 # @mariachi/design
 
+## 0.4.0
+
+### Patch Changes
+
+- @mariachi/motion@0.4.0
+
 ## 0.3.0
 
 ### Patch Changes
