@@ -46,6 +46,8 @@ export {
   toErrorEnvelope,
 } from './errors';
 
+export { pathSegment } from './path-segment';
+
 export type {
   Handler,
   Middleware,

@@ -29,6 +29,7 @@ Guide: [integrations.md](../core/docs/integrations.md), [connections.md](../core
 | `ProviderError`, `ERROR_CATEGORIES`, `categoryForStatus`, `parseRetryAfter`, `parseRateLimitReset` | The error every provider call fails with: a code `<integration>/<reason>`, one of seven categories, the provider's own code in `providerCode` (never its message), `status` and `retryAfterMs` |
 | `PROVIDER_SPAN_ATTRIBUTES`, `PROVIDER_METRICS` | Every attribute a provider call's span may carry, and the two metric names |
 | `@mariachi/integrations/testing`: `scriptedFetch`, `assertProviderSpans` | A `fetch` that answers from a script and records requests; a check that spans carry only the allowed attributes |
+| `@mariachi/integrations/testing`: `localProvider`, `assertPathId` | A provider on a local port, with a `fetch` that goes to it; a check on an operation that puts an id in its path |
 
 ## Calling a provider
 
@@ -51,6 +52,7 @@ Every call an integration makes to its provider goes through `callProvider`, usu
   - A POST or PATCH without an idempotency key is retried only after a rate limit, never after an
     outage (the provider may have acted). An answer in the wrong shape (`<integration>/invalid-response`)
     isn't retried.
+- **Redirects** aren't followed: one fails as `<integration>/redirected`, and isn't retried.
 - **Headers:** a caller's `Accept` or `Content-Type` replaces the default, in any case.
 
 ## Config

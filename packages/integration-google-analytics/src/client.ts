@@ -1,4 +1,4 @@
-import { type Context, fromZodError } from '@mariachi/core';
+import { type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { SignJWT, importPKCS8 } from 'jose';
 import { z } from 'zod';
@@ -142,7 +142,7 @@ export function createGoogleAnalytics(config: GoogleAnalyticsConfig, deps: Googl
       return await call(
         ctx,
         operation,
-        { method: 'POST', url: `${DATA_API}/properties/${cfg.propertyId}:${method}`, headers: { authorization: `Bearer ${token}` }, json: body },
+        { method: 'POST', url: `${DATA_API}/properties/${pathSegment(cfg.propertyId)}:${pathSegment(method)}`, headers: { authorization: `Bearer ${token}` }, json: body },
         ReportSchema,
       );
     } catch (error) {

@@ -23,7 +23,7 @@ export function stytchApiBaseUrl(projectId: string): string {
 
 /** The issuer of the project's session JWTs when its API is called at Stytch's own hosts. */
 export function stytchIssuer(projectId: string): string {
-  return `stytch.com/${projectId}`;
+  return `stytch.com/${projectId}`; // mariachi-lint-ignore path-segment: the token's issuer, compared as it is and never requested
 }
 
 type Request = Omit<ProviderRequest, 'url' | 'headers'> & { path: string };
@@ -57,8 +57,4 @@ function failure(_status: number, body: unknown): FailureInfo | undefined {
   const code = parsed.success ? parsed.data.error_type : undefined;
   const mapped = mappedFailure(errorMap, code);
   return { providerCode: code, ...(mapped ? { category: mapped.category, reason: mapped.reason } : {}) };
-}
-
-export function segment(value: string): string {
-  return encodeURIComponent(value);
 }

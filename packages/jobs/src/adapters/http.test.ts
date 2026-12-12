@@ -214,6 +214,12 @@ describe('HttpJobBackend calls to the queue', () => {
     expect(sent).toHaveLength(0);
   });
 
+  it.each(['', '.', '..'])('refuses the run id %j', async (id) => {
+    const { backend: b, sent } = backend();
+    await expect(b.cancel(id)).rejects.toMatchObject({ code: 'validation/invalid-input' });
+    expect(sent).toEqual([]);
+  });
+
   it('cancels: true when cancelled, false when started, ended or unknown', async () => {
     const { backend: b, sent } = backend([
       () => Response.json({ state: 'cancelled' }),

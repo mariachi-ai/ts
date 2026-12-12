@@ -1,7 +1,10 @@
 /**
- * `@mariachi/integrations/testing`: what an integration's own tests use. A scripted `fetch`, so no test ever calls
- * a provider, and the check that a call's spans carry only the attributes the plan allows.
+ * `@mariachi/integrations/testing`: what an integration's own tests use. A scripted `fetch` and a provider on a
+ * local port, so no test ever calls a provider, and the checks that a call's spans carry only the attributes the plan
+ * allows and that ids stay inside their path.
  */
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { IntegrationError } from '@mariachi/core';
 import { PROVIDER_SPAN_ATTRIBUTES } from './call-provider';
 
@@ -79,4 +82,79 @@ export function scriptedFetch(...responses: ScriptedResponse[]): typeof fetch & 
   }) as typeof fetch & { requests: RecordedRequest[] };
   fn.requests = requests;
   return fn;
+}
+
+export interface LocalRequest {
+  method: string;
+  /** The path as it came over the wire: not decoded, with its query. */
+  path: string;
+  headers: Record<string, string | string[] | undefined>;
+  body: string;
+}
+
+export interface LocalProvider {
+  /** Give it to the client under test. It's the real `fetch`, with the host of every URL swapped for this server. */
+  fetch: typeof fetch;
+  /** The server's own address, for a client that takes one. */
+  url: string;
+  requests: LocalRequest[];
+  close(): Promise<void>;
+}
+
+/**
+ * A provider on a local port, reached with the real `fetch`: what a scripted one can't show, such as the path a
+ * request ends up at and whether a redirect is followed. `answer` gives the response (by default `200 {}`).
+ */
+export async function localProvider(answer: (request: LocalRequest) => ScriptedResponse = () => ({ json: {} })): Promise<LocalProvider> {
+  const requests: LocalRequest[] = [];
+  const server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      const request = { method: req.method ?? 'GET', path: req.url ?? '/', headers: req.headers, body: Buffer.concat(chunks).toString('utf8') };
+      requests.push(request);
+      const { status = 200, json, text, headers } = answer(request);
+      res.writeHead(status, { ...(json !== undefined ? { 'content-type': 'application/json' } : {}), ...headers });
+      res.end(json !== undefined ? JSON.stringify(json) : text);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return {
+    url,
+    requests,
+    fetch: ((input: string | URL | Request, init?: RequestInit) => {
+      const at = new URL(input instanceof Request ? input.url : input);
+      return fetch(`${url}${at.pathname}${at.search}`, init);
+    }) as typeof fetch,
+    async close() {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+/**
+ * Fails unless the call refuses an empty id, `.` and `..` with `validation/invalid-input` and sends nothing for
+ * them, and sends an id with a slash in it as one segment. `slash` is what that id looks like in the path, or
+ * `refused` where the client takes only ids of another shape.
+ */
+export async function assertPathId(provider: LocalProvider, call: (id: string) => Promise<unknown>, slash = 'a%2Fb'): Promise<void> {
+  const refuses = async (id: string) => {
+    const before = provider.requests.length;
+    const code = await call(id).then(
+      () => 'no error',
+      (error: { code?: string }) => error.code,
+    );
+    if (code !== 'validation/invalid-input') throw new IntegrationError('integrations/path-id', `the id "${id}" was not refused (${code}): ${call}`);
+    if (provider.requests.length !== before) throw new IntegrationError('integrations/path-id', `the id "${id}" was refused after a request was sent: ${call}`);
+  };
+  for (const id of ['', '.', '..']) await refuses(id);
+  if (slash === 'refused') return refuses('a/b');
+  const before = provider.requests.length;
+  await call('a/b').catch(() => undefined); // only the path matters here, not whether the answer fits
+  const paths = provider.requests.slice(before).map((r) => r.path);
+  if (!paths.some((path) => path.split('?')[0]!.split(/[/:]/).includes(slash))) {
+    throw new IntegrationError('integrations/path-id', `no request had "${slash}" as one segment of its path: ${paths.join(', ') || 'none was sent'}: ${call}`);
+  }
 }

@@ -1,4 +1,4 @@
-import { AuthError, type Context } from '@mariachi/core';
+import { AuthError, type Context, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import type { z } from 'zod';
 import { EntraError } from './errors';
@@ -61,7 +61,7 @@ export function endpoints(config: { tenantId: string; authority?: string }): End
   }
   const multiTenant = MULTI_TENANT.has(tenant.toLowerCase());
   if (multiTenant && externalId) throw new AuthError('auth/invalid-config', 'Entra: an External ID tenant signs in its own users; set `tenantId` to its Directory (tenant) ID');
-  const base = `${origin}/${encodeURIComponent(tenant)}`;
+  const base = `${origin}/${pathSegment(tenant)}`;
   return {
     tenant,
     multiTenant,

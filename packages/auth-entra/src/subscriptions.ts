@@ -1,4 +1,4 @@
-import { AuthError, type Context, fromZodError } from '@mariachi/core';
+import { AuthError, type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { z } from 'zod';
 import { GRAPH, type EntraDeps, appTokenSource, endpoints, entraRequest } from './endpoints';
 import { EntraError } from './errors';
@@ -59,7 +59,7 @@ export function createEntraSubscriptions(config: EntraSubscriptionsConfig, deps:
     /** Moves the subscription's expiry to `expiresInMinutes` from now (default: as late as Graph allows). */
     async renew(ctx: Context, input: RenewInput): Promise<Subscription> {
       const i = parse(RenewInput, input);
-      return call(ctx, 'subscriptions.renew', { method: 'PATCH', url: `${GRAPH}/subscriptions/${encodeURIComponent(i.subscriptionId)}`, json: { expirationDateTime: expiry(i.expiresInMinutes) } }, Subscription);
+      return call(ctx, 'subscriptions.renew', { method: 'PATCH', url: `${GRAPH}/subscriptions/${pathSegment(i.subscriptionId)}`, json: { expirationDateTime: expiry(i.expiresInMinutes) } }, Subscription);
     },
     /** The app's active subscriptions, every page. */
     async list(ctx: Context): Promise<Subscription[]> {
@@ -76,7 +76,7 @@ export function createEntraSubscriptions(config: EntraSubscriptionsConfig, deps:
     /** Ends the subscription; one already gone is no error. */
     async delete(ctx: Context, subscriptionId: string): Promise<void> {
       try {
-        await call(ctx, 'subscriptions.delete', { method: 'DELETE', url: `${GRAPH}/subscriptions/${encodeURIComponent(subscriptionId)}` }, z.unknown());
+        await call(ctx, 'subscriptions.delete', { method: 'DELETE', url: `${GRAPH}/subscriptions/${pathSegment(subscriptionId)}` }, z.unknown());
       } catch (error) {
         if (error instanceof EntraError && error.category === 'not-found') return;
         throw error;

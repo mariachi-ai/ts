@@ -1,8 +1,8 @@
 import { createLocalJWKSet, errors as joseErrors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from 'jose';
-import { AuthError } from '@mariachi/core';
+import { AuthError, pathSegment } from '@mariachi/core';
 import type { AuthProvider, AuthProviderWebhookConfig, ResolvedIdentity } from '@mariachi/auth';
 import { ProviderError } from '@mariachi/integrations';
-import { type StytchDeps, segment, stytchApiBaseUrl, stytchCall, stytchIssuer } from './api';
+import { type StytchDeps, stytchApiBaseUrl, stytchCall, stytchIssuer } from './api';
 import type { StytchConfig } from './generated';
 import { StytchJwks, StytchSessionAuthenticated } from './schemas';
 import { StytchWebhookHandler } from './webhooks';
@@ -177,7 +177,7 @@ export class StytchAuthProvider implements AuthProvider {
       null,
       { projectId: this.config.projectId, deps: this.deps },
       'sessions.jwks',
-      { method: 'GET', path: `/v1/sessions/jwks/${segment(this.config.projectId)}` },
+      { method: 'GET', path: `/v1/sessions/jwks/${pathSegment(this.config.projectId)}` },
       StytchJwks,
     )
       .then((jwks) => {

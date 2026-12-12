@@ -48,6 +48,11 @@ export function createContact(ctx: Context, input: { email: string }, deps: Acme
   acted before it failed).
 - **A failure inside a 2xx answer** (a batch, a composite call, GraphQL's `errors`) is read by
   `failureInBody(body)`, which names its category; the call then fails as any other.
+- **Ids in a path** go through `pathSegment` from `@mariachi/core`: `/v1/contacts/${pathSegment(id)}`.
+  It percent-encodes the id and refuses an empty one, `.` and `..` with a `ValidationError`, before
+  anything is sent. `pnpm lint:conventions` fails on a path built without it.
+- **Redirects aren't followed.** An API that answers with one has failed, with
+  `<integration>/redirected`, and isn't retried: check the base URL.
 - **The answer** is checked against `schema`. A provider that changed its response fails with
   `<integration>/invalid-response` at the boundary.
 
@@ -75,7 +80,9 @@ the connection's id to the span as `connection`. See [connections.md](./connecti
 `@mariachi/integrations/testing` has `scriptedFetch(...responses)`, a `fetch` that answers from a
 script and records each request, so no test calls a provider; and `assertProviderSpans(spans)`,
 which fails on any span attribute outside the table. Use it with `@mariachi/testing`'s
-`TestTracer`.
+`TestTracer`. For what only a real request shows, `localProvider(answer)` is a provider on a local
+port with a `fetch` that goes to it, and `assertPathId(provider, call)` checks an operation that puts
+an id in its path.
 
 ## Functions, the registry and credentials
 

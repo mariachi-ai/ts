@@ -1,4 +1,4 @@
-import { type Context, fromZodError } from '@mariachi/core';
+import { type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type ProviderDeps, type ProviderRequest, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { CAL_API_VERSIONS } from './api-versions';
@@ -74,7 +74,7 @@ export function createCalCom(config: CalComConfig, deps: CalComDeps = {}) {
     /** One event type by its id, with its `bookingUrl` and booking fields. */
     async get(ctx: Context, eventTypeId: number) {
       const id = parse(z.number().int().positive(), eventTypeId);
-      return call(ctx, 'eventTypes.get', { method: 'GET', path: `/event-types/${id}` }, data(EventType));
+      return call(ctx, 'eventTypes.get', { method: 'GET', path: `/event-types/${pathSegment(id)}` }, data(EventType));
     },
   };
 
@@ -128,7 +128,7 @@ export function createCalCom(config: CalComConfig, deps: CalComDeps = {}) {
     /** One booking by its uid; every occurrence when the uid is a recurring booking's. */
     async get(ctx: Context, bookingUid: string) {
       const uid = parse(z.string().min(1), bookingUid);
-      return call(ctx, 'bookings.get', { method: 'GET', path: `/bookings/${segment(uid)}` }, data(BookingData));
+      return call(ctx, 'bookings.get', { method: 'GET', path: `/bookings/${pathSegment(uid)}` }, data(BookingData));
     },
     /** One page of the API key's bookings matching `input`, and the cursor for the next. */
     async list(ctx: Context, input: ListBookingsInput = {}) {
@@ -149,7 +149,7 @@ export function createCalCom(config: CalComConfig, deps: CalComDeps = {}) {
     async cancel(ctx: Context, input: CancelBookingInput) {
       const { bookingUid, seatUid, cancellationReason, cancelSubsequentBookings } = parse(CancelBookingInput, input);
       const json = seatUid ? { seatUid, cancellationReason } : { cancellationReason, cancelSubsequentBookings };
-      return call(ctx, 'bookings.cancel', { method: 'POST', path: `/bookings/${segment(bookingUid)}/cancel`, json }, data(BookingData));
+      return call(ctx, 'bookings.cancel', { method: 'POST', path: `/bookings/${pathSegment(bookingUid)}/cancel`, json }, data(BookingData));
     },
     /**
      * Moves the booking to `start` (sent in UTC). Cal.com makes a new booking, with a new uid, and cancels this one:
@@ -158,17 +158,17 @@ export function createCalCom(config: CalComConfig, deps: CalComDeps = {}) {
     async reschedule(ctx: Context, input: RescheduleBookingInput) {
       const { bookingUid, seatUid, start, rescheduledBy, reschedulingReason, lengthInMinutes } = parse(RescheduleBookingInput, input);
       const json = seatUid ? { start, seatUid, rescheduledBy } : { start, rescheduledBy, reschedulingReason, lengthInMinutes };
-      return call(ctx, 'bookings.reschedule', { method: 'POST', path: `/bookings/${segment(bookingUid)}/reschedule`, json }, data(BookingData));
+      return call(ctx, 'bookings.reschedule', { method: 'POST', path: `/bookings/${pathSegment(bookingUid)}/reschedule`, json }, data(BookingData));
     },
     /** Accepts a `pending` booking (one whose event type requires confirmation), as its host. */
     async confirm(ctx: Context, bookingUid: string) {
       const uid = parse(z.string().min(1), bookingUid);
-      return call(ctx, 'bookings.confirm', { method: 'POST', path: `/bookings/${segment(uid)}/confirm` }, data(BookingData));
+      return call(ctx, 'bookings.confirm', { method: 'POST', path: `/bookings/${pathSegment(uid)}/confirm` }, data(BookingData));
     },
     /** Declines a `pending` booking, as its host. */
     async decline(ctx: Context, input: DeclineBookingInput) {
       const i = parse(DeclineBookingInput, input);
-      return call(ctx, 'bookings.decline', { method: 'POST', path: `/bookings/${segment(i.bookingUid)}/decline`, json: { reason: i.reason } }, data(BookingData));
+      return call(ctx, 'bookings.decline', { method: 'POST', path: `/bookings/${pathSegment(i.bookingUid)}/decline`, json: { reason: i.reason } }, data(BookingData));
     },
   };
 
@@ -188,7 +188,7 @@ export function createCalCom(config: CalComConfig, deps: CalComDeps = {}) {
     },
     async delete(ctx: Context, webhookId: number) {
       const id = parse(z.number().int().positive(), webhookId);
-      return call(ctx, 'webhooks.delete', { method: 'DELETE', path: `/webhooks/${id}` }, z.unknown()).then(() => undefined);
+      return call(ctx, 'webhooks.delete', { method: 'DELETE', path: `/webhooks/${pathSegment(id)}` }, z.unknown()).then(() => undefined);
     },
   };
 
@@ -201,8 +201,4 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw fromZodError(parsed.error, 'Invalid Cal.com input');
   return parsed.data;
-}
-
-function segment(value: string): string {
-  return encodeURIComponent(value);
 }

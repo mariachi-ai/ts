@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type Stripe from 'stripe';
 import { StripeAdapter, meterEventAlreadyReceived } from './stripe';
 import { mapPrice, mapSubscription } from './stripe-mappers';
@@ -150,6 +150,31 @@ describe('StripeAdapter subscription items', () => {
     expect(calls.checkout[0].params.line_items).toStrictEqual([{ price: 'price_seat', quantity: 2 }, { price: 'price_metered' }]);
     await adapter.createCheckoutSession({ ...base, priceId: 'price_pro' });
     expect(calls.checkout[1].params.line_items).toStrictEqual([{ price: 'price_pro', quantity: 1 }]);
+  });
+});
+
+describe('StripeAdapter ids', () => {
+  it.each(['', '.', '..'])('refuses the id %j before it calls Stripe', async (id) => {
+    const called = vi.fn();
+    const resource = new Proxy({}, { get: () => called });
+    const adapter = new StripeAdapter({ secretKey: '', client: { customers: resource, subscriptions: resource } as unknown as Stripe });
+    for (const call of [
+      () => adapter.getCustomer(id),
+      () => adapter.updateCustomer(id, { name: 'Ada' }),
+      () => adapter.createSubscription({ customerId: id, priceId: 'price_1' }),
+      () => adapter.getSubscription(id),
+      () => adapter.updateSubscription(id, { quantity: 2 }),
+      () => adapter.previewSubscriptionChange(id, { quantity: 2 }),
+      () => adapter.cancelSubscription(id),
+      () => adapter.cancelSubscription(id, { atPeriodEnd: true }),
+      () => adapter.pauseSubscription(id),
+      () => adapter.resumeSubscription(id),
+      () => adapter.getCreditBalance(id),
+      () => adapter.adjustCreditBalance(id, 100, 'usd'),
+    ]) {
+      await expect(call()).rejects.toMatchObject({ code: 'validation/invalid-input' });
+    }
+    expect(called).not.toHaveBeenCalled();
   });
 });
 

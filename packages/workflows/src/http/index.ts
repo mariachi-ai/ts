@@ -1,4 +1,4 @@
-import { fromZodError, WorkflowsError, type Logger } from '@mariachi/core';
+import { fromZodError, pathSegment, WorkflowsError, type Logger } from '@mariachi/core';
 import { normalizeScope } from '../ids';
 import { WorkflowRegistry } from '../registry';
 import { replayWorkflowOnce } from '../replay';
@@ -236,7 +236,7 @@ export class HttpWorkflowAdapter implements WorkflowBackend {
       validatedInput = parsed.data;
     }
 
-    const res = await this.callApi('POST', `/workflows/${encodeURIComponent(name)}/runs`, {
+    const res = await this.callApi('POST', `/workflows/${pathSegment(name)}/runs`, {
       input: validatedInput,
       ...(requestedVersion !== undefined ? { version: requestedVersion } : {}),
       ...(options.key !== undefined ? { key: options.key } : {}),
@@ -262,7 +262,7 @@ export class HttpWorkflowAdapter implements WorkflowBackend {
   async signal(runId: string, name: string, payload?: unknown): Promise<void> {
     const res = await this.callApi(
       'POST',
-      `/workflows/runs/${encodeURIComponent(runId)}/signals/${encodeURIComponent(name)}`,
+      `/workflows/runs/${pathSegment(runId)}/signals/${pathSegment(name)}`,
       { payload: payload === undefined ? null : payload },
     );
     if (res.status === 404) {
@@ -280,7 +280,7 @@ export class HttpWorkflowAdapter implements WorkflowBackend {
   async cancel(runId: string, reason?: string): Promise<boolean> {
     const res = await this.callApi(
       'DELETE',
-      `/workflows/runs/${encodeURIComponent(runId)}`,
+      `/workflows/runs/${pathSegment(runId)}`,
       reason ? { reason } : undefined,
     );
     if (res.status === 404 || res.status === 409) return false;
@@ -295,7 +295,7 @@ export class HttpWorkflowAdapter implements WorkflowBackend {
   }
 
   async get(runId: string): Promise<WorkflowRunRecord | null> {
-    const res = await this.callApi('GET', `/workflows/runs/${encodeURIComponent(runId)}`);
+    const res = await this.callApi('GET', `/workflows/runs/${pathSegment(runId)}`);
     if (res.status === 404) return null;
     if (!res.ok) {
       const text = await res.text().catch(() => '');
@@ -316,7 +316,7 @@ export class HttpWorkflowAdapter implements WorkflowBackend {
     if (filter.limit !== undefined) params.set('limit', String(filter.limit));
     if (filter.offset !== undefined) params.set('offset', String(filter.offset));
     const qs = params.toString();
-    const res = await this.callApi('GET', `/workflows/runs${qs ? `?${qs}` : ''}`);
+    const res = await this.callApi('GET', qs ? `/workflows/runs?${qs}` : '/workflows/runs');
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       throw new WorkflowsError(

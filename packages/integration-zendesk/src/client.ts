@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Html } from '@mariachi/api-facade';
-import { type Context, fromZodError } from '@mariachi/core';
+import { type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { SignJWT } from 'jose';
 import { z } from 'zod';
@@ -137,7 +137,7 @@ export function createZendesk(config: ZendeskConfig, deps: ZendeskDeps = {}) {
       });
       return pending.then((token) => `Bearer ${token}`);
     }
-    if (cfg.email && cfg.apiToken) return Promise.resolve(`Basic ${Buffer.from(`${cfg.email}/token:${cfg.apiToken}`).toString('base64')}`);
+    if (cfg.email && cfg.apiToken) return Promise.resolve(`Basic ${Buffer.from(`${cfg.email}/token:${cfg.apiToken}`).toString('base64')}`); // mariachi-lint-ignore path-segment: a credential
     return Promise.reject(
       settingError(
         'no-credentials',
@@ -167,7 +167,7 @@ export function createZendesk(config: ZendeskConfig, deps: ZendeskDeps = {}) {
       return { user: body.user, created: status === 201 };
     },
     async get(ctx: Context, userId: number): Promise<User> {
-      return api(ctx, 'users.get', { method: 'GET', path: `/api/v2/users/${id(userId)}` }, z.object({ user: User }).passthrough()).then((r) => r.user);
+      return api(ctx, 'users.get', { method: 'GET', path: `/api/v2/users/${pathSegment(id(userId))}` }, z.object({ user: User }).passthrough()).then((r) => r.user);
     },
     /** Users with this exact `externalId`, or matching a `query` in Zendesk's search syntax; a page at a time. */
     async search(ctx: Context, input: SearchUsersInput) {
@@ -213,7 +213,7 @@ export function createZendesk(config: ZendeskConfig, deps: ZendeskDeps = {}) {
       ).then((r) => r.ticket);
     },
     async get(ctx: Context, ticketId: number): Promise<Ticket> {
-      return api(ctx, 'tickets.get', { method: 'GET', path: `/api/v2/tickets/${id(ticketId)}` }, z.object({ ticket: Ticket }).passthrough()).then((r) => r.ticket);
+      return api(ctx, 'tickets.get', { method: 'GET', path: `/api/v2/tickets/${pathSegment(id(ticketId))}` }, z.object({ ticket: Ticket }).passthrough()).then((r) => r.ticket);
     },
     /** Changes what's given, optionally with a comment. Retried only after a rate limit, so a comment is never added twice. */
     async update(ctx: Context, input: UpdateTicketInput): Promise<Ticket> {
@@ -228,7 +228,7 @@ export function createZendesk(config: ZendeskConfig, deps: ZendeskDeps = {}) {
         custom_fields: i.customFields,
         comment: i.comment ? comment(i.comment) : undefined,
       });
-      return api(ctx, 'tickets.update', { method: 'PUT', path: `/api/v2/tickets/${id(i.ticketId)}`, json: { ticket } }, z.object({ ticket: Ticket }).passthrough()).then((r) => r.ticket);
+      return api(ctx, 'tickets.update', { method: 'PUT', path: `/api/v2/tickets/${pathSegment(id(i.ticketId))}`, json: { ticket } }, z.object({ ticket: Ticket }).passthrough()).then((r) => r.ticket);
     },
     /** One page (25 by default) of the tickets a user requested: pass `meta.after_cursor` as `after` while `meta.has_more`. */
     async listRequested(ctx: Context, input: ListRequestedInput) {
@@ -236,7 +236,7 @@ export function createZendesk(config: ZendeskConfig, deps: ZendeskDeps = {}) {
       return api(
         ctx,
         'tickets.listRequested',
-        { method: 'GET', path: `/api/v2/users/${id(i.userId)}/tickets/requested`, query: { 'page[size]': i.pageSize ?? 25, 'page[after]': i.after, sort: i.sort } },
+        { method: 'GET', path: `/api/v2/users/${pathSegment(id(i.userId))}/tickets/requested`, query: { 'page[size]': i.pageSize ?? 25, 'page[after]': i.after, sort: i.sort } },
         TicketPage,
       );
     },
@@ -259,7 +259,7 @@ export function createZendesk(config: ZendeskConfig, deps: ZendeskDeps = {}) {
       return api(
         ctx,
         'comments.list',
-        { method: 'GET', path: `/api/v2/tickets/${id(i.ticketId)}/comments`, query: { 'page[size]': i.pageSize ?? 100, 'page[after]': i.after, sort: i.sort } },
+        { method: 'GET', path: `/api/v2/tickets/${pathSegment(id(i.ticketId))}/comments`, query: { 'page[size]': i.pageSize ?? 100, 'page[after]': i.after, sort: i.sort } },
         CommentPage,
       );
     },
@@ -277,7 +277,7 @@ export function createZendesk(config: ZendeskConfig, deps: ZendeskDeps = {}) {
     async add(ctx: Context, input: AddCommentInput): Promise<Ticket> {
       const i = parse(AddCommentInput, input);
       const { ticketId, ...c } = i;
-      return api(ctx, 'comments.add', { method: 'PUT', path: `/api/v2/tickets/${id(ticketId)}`, json: { ticket: { comment: comment(c) } } }, z.object({ ticket: Ticket }).passthrough()).then((r) => r.ticket);
+      return api(ctx, 'comments.add', { method: 'PUT', path: `/api/v2/tickets/${pathSegment(id(ticketId))}`, json: { ticket: { comment: comment(c) } } }, z.object({ ticket: Ticket }).passthrough()).then((r) => r.ticket);
     },
   };
 

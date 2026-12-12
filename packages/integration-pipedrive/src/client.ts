@@ -1,4 +1,4 @@
-import { ConfigError, type Context, fromZodError } from '@mariachi/core';
+import { ConfigError, type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type HttpMethod, type ProviderDeps, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { crmHelpers } from './crm';
@@ -84,7 +84,7 @@ export function createPipedrive(config: PipedriveConfig, deps: PipedriveDeps = {
       return call(ctx, 'persons.create', { method: 'POST', path: '/api/v2/persons', json: personBody(i) }, one(Person));
     },
     async get(ctx: Context, id: number): Promise<Person> {
-      return call(ctx, 'persons.get', { method: 'GET', path: `/api/v2/persons/${parse(PositiveId, id)}` }, one(Person));
+      return call(ctx, 'persons.get', { method: 'GET', path: `/api/v2/persons/${pathSegment(parse(PositiveId, id))}` }, one(Person));
     },
     /**
      * Changes only the fields given. `emails` and `phones` replace the person's whole list: read the person
@@ -92,7 +92,7 @@ export function createPipedrive(config: PipedriveConfig, deps: PipedriveDeps = {
      */
     async update(ctx: Context, input: UpdatePersonInput): Promise<Person> {
       const { id, ...i } = parse(UpdatePersonInput, input);
-      return call(ctx, 'persons.update', { method: 'PATCH', path: `/api/v2/persons/${id}`, json: personBody(i) }, one(Person));
+      return call(ctx, 'persons.update', { method: 'PATCH', path: `/api/v2/persons/${pathSegment(id)}`, json: personBody(i) }, one(Person));
     },
     /** One page of persons, oldest first. */
     async list(ctx: Context, input: ListPersonsInput = {}): Promise<Page<Person>> {
@@ -139,7 +139,7 @@ export function createPipedrive(config: PipedriveConfig, deps: PipedriveDeps = {
       return call(ctx, 'organizations.create', { method: 'POST', path: '/api/v2/organizations', json: { ...fieldsBody(i.fields), ...defined({ name: i.name, owner_id: i.ownerId }) } }, one(Organization));
     },
     async get(ctx: Context, id: number): Promise<Organization> {
-      return call(ctx, 'organizations.get', { method: 'GET', path: `/api/v2/organizations/${parse(PositiveId, id)}` }, one(Organization));
+      return call(ctx, 'organizations.get', { method: 'GET', path: `/api/v2/organizations/${pathSegment(parse(PositiveId, id))}` }, one(Organization));
     },
     async search(ctx: Context, input: SearchOrganizationsInput) {
       const i = parse(SearchOrganizationsInput, input);
@@ -165,12 +165,12 @@ export function createPipedrive(config: PipedriveConfig, deps: PipedriveDeps = {
       return call(ctx, 'deals.create', { method: 'POST', path: '/api/v2/deals', json: dealBody(i) }, one(Deal));
     },
     async get(ctx: Context, id: number): Promise<Deal> {
-      return call(ctx, 'deals.get', { method: 'GET', path: `/api/v2/deals/${parse(PositiveId, id)}` }, one(Deal));
+      return call(ctx, 'deals.get', { method: 'GET', path: `/api/v2/deals/${pathSegment(parse(PositiveId, id))}` }, one(Deal));
     },
     /** Changes only the fields given: move it with `stageId`, close it with `status`. */
     async update(ctx: Context, input: UpdateDealInput): Promise<Deal> {
       const { id, ...i } = parse(UpdateDealInput, input);
-      return call(ctx, 'deals.update', { method: 'PATCH', path: `/api/v2/deals/${id}`, json: dealBody(i) }, one(Deal));
+      return call(ctx, 'deals.update', { method: 'PATCH', path: `/api/v2/deals/${pathSegment(id)}`, json: dealBody(i) }, one(Deal));
     },
     /** One page of deals that aren't archived. */
     async list(ctx: Context, input: ListDealsInput = {}): Promise<Page<Deal>> {
@@ -292,7 +292,7 @@ export function createPipedrive(config: PipedriveConfig, deps: PipedriveDeps = {
       return call(ctx, 'webhooks.list', { method: 'GET', path: '/api/v1/webhooks' }, one(z.array(Webhook).nullable())).then((hooks) => hooks ?? []);
     },
     async delete(ctx: Context, id: number): Promise<void> {
-      await call(ctx, 'webhooks.delete', { method: 'DELETE', path: `/api/v1/webhooks/${parse(PositiveId, id)}` }, z.unknown());
+      await call(ctx, 'webhooks.delete', { method: 'DELETE', path: `/api/v1/webhooks/${pathSegment(parse(PositiveId, id))}` }, z.unknown());
     },
   };
 

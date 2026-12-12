@@ -1,4 +1,4 @@
-import { AuthError, ConfigError, MariachiError } from '@mariachi/core';
+import { AuthError, ConfigError, MariachiError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, mappedFailure } from '@mariachi/integrations';
 import { CognitoError } from './errors';
 import { errorMap, provider } from './generated';
@@ -17,7 +17,7 @@ export function idpHost(region: string): string {
 /** The pool's issuer, `https://cognito-idp.<region>.amazonaws.com/<userPoolId>`, checked against every token's `iss`. */
 export function issuerOf(region: string, userPoolId: string): string {
   if (!/^[\w-]+_[0-9a-zA-Z]+$/.test(userPoolId)) throw new AuthError('auth/invalid-config', 'Cognito: `userPoolId` should look like us-east-1_EXAMPLE');
-  return `https://${idpHost(region)}/${userPoolId}`;
+  return `https://${idpHost(region)}/${pathSegment(userPoolId)}`;
 }
 
 /**

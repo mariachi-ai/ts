@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { decodeJwt } from 'jose';
-import { AuthError } from '@mariachi/core';
+import { AuthError, pathSegment } from '@mariachi/core';
 import { ProviderError, callProvider, categoryForStatus, parseRetryAfter } from '@mariachi/integrations';
 import type {
   AuthorizationUrlInput,
@@ -225,7 +225,7 @@ export class FusionAuthIdentityClient implements IdentityClient {
         { integration: provider.id, operation, category: provider.category, server: this.host, method },
         async (attempt) => {
           answer = undefined;
-          const res = await this.http(`${this.base}${path}`, { method, headers, body });
+          const res = await this.http(`${this.base}${path}`, { method, headers, body, redirect: 'manual' });
           attempt.setStatusCode(res.status);
           answer = { status: res.status, body: await readBody(res) };
           if (!res.ok) {
@@ -361,7 +361,7 @@ export class FusionAuthIdentityClient implements IdentityClient {
     const path = input.refreshToken
       ? `/api/jwt/refresh?token=${encodeURIComponent(input.refreshToken)}`
       : input.sessionId
-        ? `/api/jwt/refresh/${encodeURIComponent(input.sessionId)}`
+        ? `/api/jwt/refresh/${pathSegment(input.sessionId)}`
         : null;
     if (!path) return;
     const { status } = await this.call('tokens.revoke', 'DELETE', path);
@@ -370,7 +370,7 @@ export class FusionAuthIdentityClient implements IdentityClient {
   }
 
   async getUser(id: string): Promise<IdentityUser | null> {
-    const { status, body } = await this.call('users.get', 'GET', `/api/user/${encodeURIComponent(id)}`);
+    const { status, body } = await this.call('users.get', 'GET', `/api/user/${pathSegment(id)}`);
     if (status === 404) return null;
     if (status !== 200 || !body.user) throw this.fail(status, 'the user lookup', 'auth/invalid-grant');
     return toUser(body.user);
@@ -403,7 +403,7 @@ export class FusionAuthIdentityClient implements IdentityClient {
   }
 
   async deleteUser(id: string): Promise<void> {
-    const { status } = await this.call('users.delete', 'DELETE', `/api/user/${encodeURIComponent(id)}?hardDelete=true`);
+    const { status } = await this.call('users.delete', 'DELETE', `/api/user/${pathSegment(id)}?hardDelete=true`);
     if (status !== 200 && status !== 404) throw this.fail(status, 'the user deletion', 'auth/invalid-grant');
   }
 
@@ -454,7 +454,7 @@ export class FusionAuthIdentityClient implements IdentityClient {
   }
 
   async setPassword(userId: string, password: string): Promise<void> {
-    const { status } = await this.call('users.update', 'PATCH', `/api/user/${encodeURIComponent(userId)}`, { json: { user: { password } } });
+    const { status } = await this.call('users.update', 'PATCH', `/api/user/${pathSegment(userId)}`, { json: { user: { password } } });
     if (status !== 200) throw this.fail(status, 'the password change', 'auth/invalid-grant');
   }
 

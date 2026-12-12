@@ -1,4 +1,4 @@
-import { NotificationError } from '@mariachi/core';
+import { NotificationError, pathSegment } from '@mariachi/core';
 import type { SMSAdapter } from '../../types';
 
 export interface TwilioSmsConfig {
@@ -16,14 +16,15 @@ export class TwilioSmsAdapter implements SMSAdapter {
     const auth = Buffer.from(`${this.config.accountSid}:${this.config.authToken}`).toString('base64');
     const form = new URLSearchParams({ To: to, From: this.config.from, Body: body });
     const res = await (this.config.fetch ?? fetch)(
-      `https://api.twilio.com/2010-04-01/Accounts/${this.config.accountSid}/Messages.json`,
+      `https://api.twilio.com/2010-04-01/Accounts/${pathSegment(this.config.accountSid)}/Messages.json`,
       {
         method: 'POST',
         headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
         body: form,
+        redirect: 'manual',
       },
     );
-    const data = (await res.json()) as { sid?: string; message?: string };
+    const data = (await res.json().catch(() => ({}))) as { sid?: string; message?: string };
     if (!res.ok || !data.sid) {
       throw new NotificationError('notifications/sms-send-failed', data.message ?? `Twilio responded ${res.status}`);
     }

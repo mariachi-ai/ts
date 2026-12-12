@@ -144,7 +144,7 @@ export async function callProvider<T>(
         const error = asProviderError(raw, call);
         const retryable =
           error instanceof ProviderError &&
-          !error.code.endsWith('/invalid-response') &&
+          !/\/(invalid-response|redirected)$/.test(error.code) &&
           (deps.retry?.unsafe ? error.category === 'rate-limited' : RETRIED_CATEGORIES.has(error.category));
         if (!retryable || attempt >= maxAttempts || deps.signal?.aborted) throw error;
         // A provider asking for a longer wait than the app allows: fail now; retryAfterMs tells the app when to try again

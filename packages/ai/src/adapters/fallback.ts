@@ -15,7 +15,7 @@ type CallConfig = AdapterCallConfig;
 const isFinal = isFinalError;
 
 function describe(provider: FallbackProvider, model: string | undefined, error: unknown): string {
-  return `${provider.id}${model ? `/${model}` : ''}: ${error instanceof Error ? error.message : String(error)}`;
+  return `${provider.id}${model ? `/${model}` : ''}: ${error instanceof Error ? error.message : String(error)}`; // mariachi-lint-ignore path-segment: a label in an error message
 }
 
 /**
