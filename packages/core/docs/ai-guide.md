@@ -27,6 +27,7 @@ finish.
 | Email, SMS, push or in-app messages | `notifications.notify(ctx, intent)` | [notifications.md](./notifications.md) |
 | Call an LLM | `DefaultAI` sessions | [ai.md](./ai.md) |
 | Record who did what | `audit.log(ctx, ...)` on `DrizzleAuditLog` | [audit.md](./audit.md) |
+| Sign users in through a hosted GoTrue-compatible service (its own issuer and server key per app) | `mountAuthProxy` + `createHostedAuthVerifier` + `AuthEventsController` | [hosted-auth.md](./hosted-auth.md) |
 | Check a permission | `rbac.can(identity, action, resource)` | [auth-and-providers.md](./auth-and-providers.md#authorization-rbac) |
 | Let users share a workspace, invite each other, hold roles | `DefaultOrganizations` (when the identity provider has no organizations of its own) | [organizations.md](./organizations.md) |
 | Turn a feature on per tenant | `createFeatureFlags` + `DrizzleFeatureFlagStore` | [feature-flags.md](./feature-flags.md) |
