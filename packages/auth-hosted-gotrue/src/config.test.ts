@@ -76,6 +76,14 @@ describe('hostedAuth settings', () => {
     expect(useHostedAuthConfig().trustedProxies).toEqual([]);
   });
 
+  it('reads the cookies to forward, all of them when unset', () => {
+    loadConfig({}, { env });
+    expect(useHostedAuthConfig().forwardedCookies).toBeUndefined();
+    resetConfig();
+    loadConfig({}, { env: { ...env, AUTH_FORWARDED_COOKIES: 'sb-*, flow' } });
+    expect(useHostedAuthConfig().forwardedCookies).toEqual(['sb-*', 'flow']);
+  });
+
   it('stops the boot on a missing or malformed setting', () => {
     for (const [name, value] of [
       ['AUTH_ISSUER', ''],
@@ -90,6 +98,10 @@ describe('hostedAuth settings', () => {
       ['AUTH_EVENTS_SECRET', 'plain-secret'],
       ['AUTH_TRUSTED_PROXIES', '10.0.0.0/33'],
       ['AUTH_TRUSTED_PROXIES', 'proxy.internal'],
+      ['AUTH_TRUSTED_PROXIES', '10.0.0.0/'],
+      ['AUTH_TRUSTED_PROXIES', '0.0.0.0/0'],
+      ['AUTH_TRUSTED_PROXIES', '::/0'],
+      ['AUTH_FORWARDED_COOKIES', 'a b'],
     ]) {
       resetConfig();
       expect(() => loadConfig({}, { env: { ...env, [name]: value } }), `${name}=${value}`).toThrow(expect.objectContaining({ code: 'config/invalid' }));

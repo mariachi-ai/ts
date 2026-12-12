@@ -10,7 +10,9 @@ service that gives each app its own issuer, keys and server key, served on the a
   (in the header the service names, a required setting) and the visitor's address and host, worked out
   from the connection and the app's trusted proxies, drops whatever the visitor sent in their place,
   streams bodies both ways, passes redirects and `Set-Cookie` back as the app's own,
-  never follows a redirect, and never forwards `/auth/v1/events` or the admin API.
+  never follows a redirect, and never forwards `/auth/v1/events` or the admin API. It checks the very
+  URL it fetches, and refuses a path that a server could read as another one. `forwardedCookies` names
+  the cookies that go on to the service.
 - The visitor's address and host go in `X-Forwarded-For` and `X-Forwarded-Host`, or in two headers the
   app names when a gateway on the way overwrites those (`X-Auth-Proxy-Client-IP` and
   `X-Auth-Proxy-Host`, say); `X-Forwarded-*` is then not sent. No address is sent when the visitor's
@@ -26,9 +28,9 @@ service that gives each app its own issuer, keys and server key, served on the a
   recorded in the same transaction as the change, older versions ignored, deletes kept as
   tombstones).
 - `HostedAuthAdmin` lists, reads, updates, deletes and invites users and generates links with the
-  server key; errors are `HostedAuthError`s with stable codes, and the key is never logged.
+  server key. Invitations and links are made for the host the app names (`linkHost`); errors are `HostedAuthError`s with stable codes, and the key is never logged.
 - Settings through `@mariachi/config` (`registerHostedAuthConfig`): `AUTH_ISSUER`, `AUTH_AUDIENCE`,
   `AUTH_SERVER_KEY`, `AUTH_SERVER_KEY_HEADER`, `AUTH_VISITOR_ADDRESS_HEADER`,
-  `AUTH_VISITOR_HOST_HEADER`, `AUTH_EVENTS_SECRET`, `AUTH_TRUSTED_PROXIES`.
+  `AUTH_VISITOR_HOST_HEADER`, `AUTH_EVENTS_SECRET`, `AUTH_TRUSTED_PROXIES`, `AUTH_FORWARDED_COOKIES`.
 
 The docs have a new guide, `hosted-auth.md`, linked from `auth-and-providers.md` and `ai-guide.md`.

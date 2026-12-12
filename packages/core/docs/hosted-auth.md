@@ -37,7 +37,7 @@ flowchart LR
 ## Settings
 
 Register the section in `src/config.ts`, before `loadConfig()`. Every setting is required but the
-two visitor headers and `trustedProxies`; a missing or malformed one stops the boot with `config/invalid`.
+two visitor headers, `trustedProxies` and `forwardedCookies`; a missing or malformed one stops the boot with `config/invalid`.
 
 ```ts
 // src/config.ts
@@ -54,9 +54,14 @@ registerHostedAuthConfig();
 | `visitorAddressHeader` | `AUTH_VISITOR_ADDRESS_HEADER` | The header the service reads the visitor's address from. Default `X-Forwarded-For`. |
 | `visitorHostHeader` | `AUTH_VISITOR_HOST_HEADER` | The header the service reads the host they asked for from. Default `X-Forwarded-Host`. Set both of these or neither. |
 | `eventsSecret` | `AUTH_EVENTS_SECRET` | `whsec_<base64>`: the secret the events are signed with. A secret. Several joined by `\|` while one is rotated. |
-| `trustedProxies` | `AUTH_TRUSTED_PROXIES` | The app's own load balancers and reverse proxies, comma-separated addresses or CIDR ranges (`10.0.0.0/8`). Empty by default: the visitor is the connection's address. |
+| `trustedProxies` | `AUTH_TRUSTED_PROXIES` | The app's own load balancers and reverse proxies, comma-separated addresses or CIDR ranges (`10.0.0.0/8`). Empty by default: the visitor is the connection's address. `/0` is refused. |
+| `forwardedCookies` | `AUTH_FORWARDED_COOKIES` | The visitor's cookies that go on to the service, comma-separated: names, or prefixes ending in `*` (`sb-*`). Unset: all of them, the app's own session cookies included. |
 
 Read them with `useHostedAuthConfig()`. The settings object fits every piece below as it is.
+
+A platform that reaches the app through a tunnel of its own on the same machine makes every connection
+come from `127.0.0.1`. List `127.0.0.1` alone then, not a range, and only where nothing but that tunnel
+connects from there and the tunnel sets `X-Forwarded-For` itself.
 
 ### When a gateway overwrites `X-Forwarded-*`
 
@@ -128,7 +133,8 @@ its `/api` prefix, and forwards `/auth/v1/<path>?<query>` to `<issuer>/<path>?<q
   `trustedProxies`: then the address that proxy appended to `X-Forwarded-For`, walking right to
   left while each hop is trusted. It is always one address, never a list. When it can't be told
   (a trusted proxy that sent no usable `X-Forwarded-For`, a connection with no address), no address
-  is sent: the trusted proxy's own would put every visitor behind it under one rate limit. The host
+  is sent: the trusted proxy's own would put every visitor behind it under one rate limit. A warning
+  is logged then, at most once a minute, because a setting is wrong. The host
   is the trusted proxy's last `X-Forwarded-Host`, else `Host`.
 - **Streams** bodies both ways, up to 1 MiB in (`bodyLimitBytes`; 413 above it), and passes the
   status, headers, redirects and every `Set-Cookie` back. A `Location` into the issuer becomes
@@ -138,8 +144,11 @@ its `/api` prefix, and forwards `/auth/v1/<path>?<query>` to `<issuer>/<path>?<q
   issuer, over `https://`, and nowhere else. The key isn't passed back either, should the service
   echo its header.
 - **Never forwards** `/auth/v1/events` (the receiver below) or the admin API (`/admin/*`,
-  `/invite`, `/generate_link`): 404, checked on the decoded path. A path that would climb out of
-  the issuer (`..`, an encoded `/` or `\`) is 400.
+  `/invite`, `/generate_link`): 404, in any case or encoding.
+- **Checks the URL it fetches.** The upstream URL is built and parsed first, and the request is
+  refused with 400 unless that URL's path is the one the visitor sent, under the issuer, and made of
+  plain segments once decoded (letters, digits and `. _ ~ : @ + -`). So `..`, `//`, `\`, `#`, `;`,
+  an encoded slash and double encoding never reach the service. One slash may end a path.
 - **The service down** or slower than 30 s (`timeoutMs`) is 502, `hosted-auth/upstream-unavailable`.
 
 The proxy is a raw Fastify route (it streams the request), so the API's authentication,
@@ -223,10 +232,18 @@ await admin.deleteUser(ctx, userId);
 ```
 
 Every call sends `Authorization: Bearer <server key>` to `<issuer>/admin/...` (`/invite` for
-invitations), and never follows a redirect. With a `visitorHostHeader` of your own, a call made with
-the `ctx` of a request the app is answering also carries that request's host in it, worked out as the
-proxy does. A call from a job, or one whose host can't be told, carries none, and neither does any call
-while the name is the default. The visitor's address is never sent: the caller is the app's server.
+invitations), and never follows a redirect. The visitor's address is never sent: the caller is the
+app's server.
+
+**Only `inviteUser` and `generateLink` send a host**, in `visitorHostHeader`, because a link is for one.
+It's the call's `linkHost`, else the client's. With neither, and a `visitorHostHeader` of your own, it's
+the host of the request the app is answering (the call's `ctx`), worked out as the proxy does; otherwise
+none is sent. Name it when a job makes links, or a page on a domain the service doesn't allow:
+
+```ts
+const admin = new HostedAuthAdmin({ ...auth, linkHost: 'app.example.com' });
+await admin.inviteUser(ctx, { email, linkHost: 'eu.example.com' });         // for this call only
+```
 
 A failed call is a `HostedAuthError`:
 
@@ -236,6 +253,7 @@ A failed call is a `HostedAuthError`:
 | `hosted-auth/user-exists` | 409 | The email or phone is taken |
 | `hosted-auth/invalid-input` | 400 | The service refused the input; its `error_code` is `metadata.serviceCode` |
 | `hosted-auth/server-key-refused` | 500 | The server key is wrong: a configuration fault |
+| `hosted-auth/host-not-allowed` | 500 | The service doesn't allow the host a link would be for: allow it there, or name another with `linkHost` |
 | `hosted-auth/rate-limited` | 503 | The service is rate limiting the app |
 | `hosted-auth/upstream-failed` | 502 | Any other failure of the service |
 | `hosted-auth/upstream-unavailable` | 502 | The service can't be reached |

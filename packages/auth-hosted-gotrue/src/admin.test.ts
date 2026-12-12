@@ -1,7 +1,7 @@
 import { inspect } from 'node:util';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createContext } from '@mariachi/core';
-import { HostedAuthAdmin } from './admin';
+import { type Context, createContext } from '@mariachi/core';
+import { HostedAuthAdmin, type HostedAuthAdminOptions } from './admin';
 import { FakeIssuer } from './test/fake-issuer';
 
 const silent = { info() {}, warn() {}, error() {}, debug() {}, child: () => silent };
@@ -61,25 +61,78 @@ describe('HostedAuthAdmin', () => {
     }
   });
 
-  it("sends the request's host in the app's own header, when the call is made for a request", async () => {
-    reply.body = serviceUser('u1');
-    const own = new HostedAuthAdmin({ issuer: issuer.issuer, serverKey: SERVER_KEY, visitorHostHeader: 'X-Auth-Proxy-Host', trustedProxies: ['10.0.0.0/8'] });
-    const hostFor = async (request?: { ip: string; headers: Record<string, string> }) => {
-      const callCtx = { ...ctx, ...(request && { request }) };
-      await own.getUser(callCtx, 'u1');
-      expect(last().headers.authorization).toBe(`Bearer ${SERVER_KEY}`);
-      expect(last().headers['x-forwarded-host']).toBeUndefined();
-      expect(last().headers['x-auth-proxy-client-ip']).toBeUndefined();
-      return last().headers['x-auth-proxy-host'];
+  describe('the host', () => {
+    const request = { ip: '203.0.113.9', headers: { host: 'app.example.com', 'x-auth-proxy-host': 'evil.example.com' } as Record<string, string> };
+    const ofRequest = (value: typeof request = request) => Object.assign({ ...ctx }, { request: value });
+    const own = (extra: Partial<HostedAuthAdminOptions> = {}) => new HostedAuthAdmin({ issuer: issuer.issuer, serverKey: SERVER_KEY, visitorHostHeader: 'X-Auth-Proxy-Host', trustedProxies: ['10.0.0.0/8'], ...extra });
+    const sentHost = () => {
+      const { headers } = last();
+      expect(headers.authorization).toBe(`Bearer ${SERVER_KEY}`);
+      expect(headers['x-auth-proxy-client-ip'] ?? headers['x-forwarded-for']).toBeUndefined();
+      return headers['x-auth-proxy-host'];
     };
-    expect(await hostFor({ ip: '203.0.113.9', headers: { host: 'app.example.com', 'x-auth-proxy-host': 'evil.example.com' } })).toBe('app.example.com');
-    expect(await hostFor({ ip: '10.0.0.5', headers: { host: 'internal:3000', 'x-forwarded-host': 'app.example.com' } })).toBe('app.example.com');
-    expect(await hostFor({ ip: '203.0.113.9', headers: { host: 'app.example.com', 'x-forwarded-host': 'evil.example.com' } })).toBeUndefined();
-    // A job has no visitor
-    expect(await hostFor()).toBeUndefined();
-    for (const name of ['Authorization', 'Host', 'bad name']) {
-      expect(() => new HostedAuthAdmin({ issuer: issuer.issuer, serverKey: SERVER_KEY, visitorHostHeader: name }), name).toThrow(/visitorHostHeader/);
+    beforeEach(() => {
+      reply.body = { ...serviceUser('u1'), users: [], action_link: 'https://app.example.com/auth/v1/verify?token=t' };
+    });
+
+    it('goes only on the calls that make a link', async () => {
+      const admin = own({ linkHost: 'app.example.com' });
+      const where = ofRequest();
+      await admin.inviteUser(where, { email: 'a@example.com' });
+      expect(sentHost()).toBe('app.example.com');
+      await admin.generateLink(where, { type: 'magiclink', email: 'a@example.com' });
+      expect(sentHost()).toBe('app.example.com');
+      for (const call of [() => admin.listUsers(where), () => admin.getUser(where, 'u1'), () => admin.updateUser(where, 'u1', {}), () => admin.deleteUser(where, 'u1')]) {
+        await call();
+        expect(sentHost()).toBeUndefined();
+        expect(last().headers['x-forwarded-host']).toBeUndefined();
+      }
+    });
+
+    it("is the call's, else the client's, else the request's", async () => {
+      const invite = async (admin: HostedAuthAdmin, where: Context, linkHost?: string) => {
+        await admin.inviteUser(where, { email: 'a@example.com', linkHost });
+        expect(JSON.stringify(last().json)).not.toContain('linkHost');
+        return sentHost();
+      };
+      const internal = ofRequest({ ip: '203.0.113.9', headers: { host: 'admin.internal' } });
+      expect(await invite(own({ linkHost: 'app.example.com' }), internal, 'Other.example.com')).toBe('other.example.com');
+      expect(await invite(own({ linkHost: 'app.example.com' }), internal)).toBe('app.example.com');
+      expect(await invite(own(), ofRequest())).toBe('app.example.com');
+      expect(await invite(own(), ofRequest({ ip: '10.0.0.5', headers: { host: 'internal:3000', 'x-forwarded-host': 'app.example.com' } }))).toBe('app.example.com');
+      // Can't be told: an X-Forwarded-Host from no trusted proxy; a job has no request at all
+      expect(await invite(own(), ofRequest({ ip: '203.0.113.9', headers: { host: 'app.example.com', 'x-forwarded-host': 'evil.example.com' } }))).toBeUndefined();
+      expect(await invite(own(), ctx)).toBeUndefined();
+      expect(await invite(own(), ctx, 'app.example.com')).toBe('app.example.com');
+    });
+
+    it("goes in X-Forwarded-Host when the app named the host and no header, and never the request's there", async () => {
+      const plain = own({ visitorHostHeader: undefined });
+      await plain.inviteUser(ofRequest(), { email: 'a@example.com' });
+      expect(last().headers['x-forwarded-host']).toBeUndefined();
+      await plain.inviteUser(ofRequest(), { email: 'a@example.com', linkHost: 'www.example.com' });
+      expect(last().headers['x-forwarded-host']).toBe('www.example.com');
+    });
+
+    it('has to be a host, in a header that may carry it', async () => {
+      for (const linkHost of ['', 'https://app.example.com', 'app.example.com/x', 'a.example.com, b.example.com', 'a b']) {
+        expect(() => own({ linkHost }), linkHost).toThrow(/linkHost/);
+        await expect(own().inviteUser(ctx, { email: 'a@example.com', linkHost }), linkHost).rejects.toMatchObject({ code: 'hosted-auth/invalid-input' });
+        await expect(own().generateLink(ctx, { type: 'invite', email: 'a@example.com', linkHost }), linkHost).rejects.toMatchObject({ code: 'hosted-auth/invalid-input' });
+      }
+      expect(issuer.requests).toHaveLength(0);
+      for (const name of ['Authorization', 'Host', 'X-Forwarded-For', 'bad name']) expect(() => own({ visitorHostHeader: name }), name).toThrow(/visitorHostHeader/);
+    });
+  });
+
+  it('refuses an id that would be another path', async () => {
+    for (const id of ['', '.', '..']) {
+      for (const call of [() => admin.getUser(ctx, id), () => admin.updateUser(ctx, id, {}), () => admin.deleteUser(ctx, id)]) await expect(call(), `"${id}"`).rejects.toMatchObject({ code: 'hosted-auth/invalid-input' });
     }
+    expect(issuer.requests).toHaveLength(0);
+    reply.body = serviceUser('u1');
+    await admin.getUser(ctx, '../invite#x');
+    expect(last().path).toBe('/admin/users/..%2Finvite%23x');
   });
 
   it('never follows a redirect, and takes the key over https only', async () => {
@@ -132,6 +185,8 @@ describe('HostedAuthAdmin', () => {
       [422, { code: 422, error_code: 'email_exists', msg: 'A user with this email address has already been registered' }, 'hosted-auth/user-exists', 409],
       [400, { code: 400, error_code: 'validation_failed', msg: 'Unable to validate email address' }, 'hosted-auth/invalid-input', 400],
       [401, { code: 401, error_code: 'no_authorization', msg: 'no' }, 'hosted-auth/server-key-refused', 500],
+      [403, { code: 403, error_code: 'host_not_allowed', msg: 'no' }, 'hosted-auth/host-not-allowed', 500],
+      [403, { code: 403, error_code: 'forbidden', msg: 'no' }, 'hosted-auth/server-key-refused', 500],
       [429, { code: 429, error_code: 'over_request_rate_limit', msg: 'slow down' }, 'hosted-auth/rate-limited', 503],
       [500, { code: 500, error_code: 'unexpected_failure', msg: 'boom' }, 'hosted-auth/upstream-failed', 502],
     ];

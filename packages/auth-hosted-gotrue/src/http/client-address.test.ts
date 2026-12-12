@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contextHost, normalizeAddress, TrustedProxies, visitorAddress, visitorHost } from './client-address';
+import { contextHost, isAddressOrRange, normalizeAddress, TrustedProxies, visitorAddress, visitorHost } from './client-address';
 
 describe('client address', () => {
   const none = new TrustedProxies();
@@ -55,6 +55,10 @@ describe('client address', () => {
   });
 
   it('refuses a trusted proxy that is not an address or range', () => {
-    expect(() => new TrustedProxies(['proxy.internal'])).toThrow(/not an address/);
+    for (const entry of ['proxy.internal', '', '10.0.0.0/', '10.0.0.0/0', '0.0.0.0/0', '::/0', '10.0.0.0/00', '10.0.0.0/33', '10.0.0.0/8/8', '10.0.0.0/-1', 'fe80::1%eth0']) {
+      expect(() => new TrustedProxies([entry]), entry).toThrow(/not an address/);
+      expect(isAddressOrRange(entry), entry).toBe(false);
+    }
+    expect(new TrustedProxies([' 10.0.0.0/8 ', 'fd00::/8', '::1']).has('10.1.2.3')).toBe(true);
   });
 });

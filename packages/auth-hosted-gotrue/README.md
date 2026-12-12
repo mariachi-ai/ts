@@ -33,6 +33,7 @@ Guide, with the full wiring and what never to do: [hosted-auth.md](../core/docs/
 | `visitorHostHeader` | `AUTH_VISITOR_HOST_HEADER` | Optional. The header the host they asked for goes in. Default `X-Forwarded-Host` |
 | `eventsSecret` | `AUTH_EVENTS_SECRET` | Secret. `whsec_<base64>`, signs the user events |
 | `trustedProxies` | `AUTH_TRUSTED_PROXIES` | Optional. The app's own load balancers, comma-separated addresses or CIDR ranges |
+| `forwardedCookies` | `AUTH_FORWARDED_COOKIES` | Optional. The cookies that go on to the service, comma-separated names or prefixes (`sb-*`). Default all |
 
 If a gateway between the app and the service overwrites `X-Forwarded-For` and `X-Forwarded-Host`, name
 headers of your own that the service reads instead. Set both or neither; `X-Forwarded-*` is then not

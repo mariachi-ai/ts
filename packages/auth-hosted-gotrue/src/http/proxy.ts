@@ -2,17 +2,25 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { Readable, Transform } from 'node:stream';
 import type { FastifyAdapter } from '@mariachi/api-facade';
 import { hideContents } from '@mariachi/config';
+import { ConfigError, type Logger } from '@mariachi/core';
 import type { RequestContext } from '@mariachi/server';
 import { HostedAuthError } from '../errors';
 import { assertServerKey, comparableName, HOP_BY_HOP, isDroppedRequestHeader, resolveHeaderNames } from '../headers';
 import { normalizeIssuer } from '../issuer';
 import { TrustedProxies, visitorAddress, visitorHost } from './client-address';
+import { isCookiePattern, pickCookies } from './cookies';
 
 /** Where the auth service is served on the app's own origin. */
 export const AUTH_PATH = '/auth/v1';
 
-/** Paths under `AUTH_PATH` that are never forwarded: the events receiver, and the admin API, which only the app's server calls. */
-const NOT_PROXIED = /^\/(events|admin|invite|generate_link)(\/|$)/i;
+/** First segments under `AUTH_PATH` that are never forwarded: the events receiver, and the admin API, which only the app's server calls. */
+const NOT_PROXIED = new Set(['events', 'admin', 'invite', 'generate_link']);
+
+/**
+ * What a path segment may hold once decoded. Everything a server might read as something other than
+ * a plain name (`/`, `\\`, `#`, `?`, `;`, `%`, a control character, a letter outside ASCII) isn't here.
+ */
+const SEGMENT = /^[A-Za-z0-9._~:@+-]+$/;
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const;
 
@@ -33,6 +41,11 @@ export interface AuthProxyOptions {
   visitorHostHeader?: string;
   /** The app's own reverse proxies (`AUTH_TRUSTED_PROXIES`): addresses or CIDR ranges. Default none. */
   trustedProxies?: readonly string[];
+  /**
+   * The visitor's cookies that go on to the service (`AUTH_FORWARDED_COOKIES`), by name, or by prefix
+   * with a `*` at the end. Default: all of them, the app's own session cookies included.
+   */
+  forwardedCookies?: readonly string[];
   /** The largest request body forwarded, in bytes. Default 1 MiB. */
   bodyLimitBytes?: number;
   /** How long the service has to answer, in ms. Default 30 000. */
@@ -51,6 +64,8 @@ export interface ProxiedRequest {
   peer: string;
   body: Readable;
   signal?: AbortSignal;
+  /** Told, at most once a minute, when the visitor's address can't be. */
+  logger?: Pick<Logger, 'warn'>;
 }
 
 /** What to send back. */
@@ -61,30 +76,43 @@ export interface ProxiedResponse {
   body: Readable | null;
 }
 
+const invalidPath = () => new HostedAuthError('hosted-auth/invalid-path', 'The path is not valid', 400);
+
 /**
- * The part of `/auth/v1/<path>` to forward, checked: a path the proxy forwards, which can't climb
- * out of the issuer (`..`, an encoded `/` or `\`) once the service decodes it. Throws otherwise.
+ * The URL a request to `/auth/v1/<path>` is forwarded to: `<issuer>/<path>`, query included. The URL
+ * is built and parsed first, then checked, and it's the one that is fetched, so what is checked and
+ * what is sent can't differ. Throws 400 unless it parses to exactly the path the visitor sent, under
+ * the issuer, made of plain segments; and 404 for a path the proxy never forwards.
  */
-export function forwardedPath(url: string): { path: string; query: string } {
-  const queryAt = url.indexOf('?');
-  const pathname = queryAt === -1 ? url : url.slice(0, queryAt);
-  const query = queryAt === -1 ? '' : url.slice(queryAt);
-  if (!pathname.startsWith(`${AUTH_PATH}/`) && pathname !== AUTH_PATH) throw new HostedAuthError('hosted-auth/route-not-found', 'Not an auth path', 404);
+export function upstreamUrl(target: string, issuer: string): URL {
+  const queryAt = target.indexOf('?');
+  const pathname = queryAt === -1 ? target : target.slice(0, queryAt);
+  if (pathname !== AUTH_PATH && !pathname.startsWith(`${AUTH_PATH}/`)) throw new HostedAuthError('hosted-auth/route-not-found', 'Not an auth path', 404);
   const path = pathname.slice(AUTH_PATH.length) || '/';
-  const decoded: string[] = [];
-  for (const segment of path.split('/').slice(1)) {
+
+  const base = new URL(issuer);
+  const url = new URL(`${issuer}${path}${queryAt === -1 ? '' : target.slice(queryAt)}`);
+  // No browser sends a fragment; parsing would cut it off, and everything after it
+  if (target.includes('#') || url.hash || url.origin !== base.origin || url.username || url.password) throw invalidPath();
+  // Parsing resolves `..`, turns `\` into `/` and encodes what it must: a path it changed isn't the one sent
+  const under = base.pathname.replace(/\/+$/, '');
+  if (url.pathname !== under + path) throw invalidPath();
+
+  const segments = url.pathname.slice(under.length + 1).split('/');
+  // One slash may end the path; any other empty segment is a doubled slash, which some servers merge
+  if (segments[segments.length - 1] === '') segments.pop();
+  const decoded = segments.map((segment) => {
     let value: string;
     try {
       value = decodeURIComponent(segment);
     } catch {
-      throw new HostedAuthError('hosted-auth/invalid-path', 'The path is not valid', 400);
+      throw invalidPath();
     }
-    if (value === '.' || value === '..' || /[/\\\0]/.test(value)) throw new HostedAuthError('hosted-auth/invalid-path', 'The path is not valid', 400);
-    decoded.push(value);
-  }
-  // Checked as the service will route it: decoded
-  if (NOT_PROXIED.test(`/${decoded.join('/')}`)) throw new HostedAuthError('hosted-auth/route-not-found', 'This path is not served here', 404);
-  return { path, query };
+    if (!SEGMENT.test(value) || value === '.' || value === '..') throw invalidPath();
+    return value;
+  });
+  if (decoded.length > 0 && NOT_PROXIED.has(decoded[0].toLowerCase())) throw new HostedAuthError('hosted-auth/route-not-found', 'This path is not served here', 404);
+  return url;
 }
 
 /** A `Location` that points into the issuer points into `/auth/v1` instead, so the browser stays on the app's origin. */
@@ -145,6 +173,7 @@ export class AuthProxy {
   /** The three names as `comparableName` gives them. */
   private readonly own: ReadonlySet<string>;
   private readonly fetcher: typeof fetch;
+  private warnedAt = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly options: AuthProxyOptions) {
     this.issuer = normalizeIssuer(options.issuer);
@@ -152,6 +181,8 @@ export class AuthProxy {
     this.names = resolveHeaderNames(options, 'Hosted auth proxy');
     this.own = new Set(Object.values(this.names));
     this.trusted = new TrustedProxies(options.trustedProxies ?? []);
+    const badCookie = options.forwardedCookies?.find((name) => !isCookiePattern(name));
+    if (badCookie !== undefined) throw new ConfigError('hosted-auth/invalid-config', `Hosted auth proxy: \`forwardedCookies\` has "${badCookie}", which is not a cookie name or a prefix ending in *`);
     this.fetcher = options.fetch ?? fetch;
     // Logged or serialised, it never shows the server key
     hideContents(this, '[AuthProxy]');
@@ -162,7 +193,7 @@ export class AuthProxy {
    * server key and who the visitor is. Every copy of the proxy's own three is dropped first: beside
    * a valid key, the service would believe a forged one. With no address to give, none is sent.
    */
-  upstreamHeaders(request: Pick<ProxiedRequest, 'headers' | 'peer'>): Headers {
+  upstreamHeaders(request: Pick<ProxiedRequest, 'headers' | 'peer' | 'logger'>): Headers {
     const connectionListed = new Set(
       String(request.headers.connection ?? '')
         .split(',')
@@ -175,20 +206,35 @@ export class AuthProxy {
       if (value === undefined || isDroppedRequestHeader(comparable) || this.own.has(comparable) || connectionListed.has(comparable)) continue;
       for (const entry of Array.isArray(value) ? value : [value]) headers.append(name, entry);
     }
+    const cookies = headers.get('cookie');
+    if (cookies !== null && this.options.forwardedCookies) {
+      const kept = pickCookies(cookies, this.options.forwardedCookies);
+      if (kept) headers.set('cookie', kept);
+      else headers.delete('cookie');
+    }
     const host = visitorHost(request.peer, request.headers, this.trusted);
     if (!host) throw new HostedAuthError('hosted-auth/invalid-path', 'The request names no valid host', 400);
     headers.set(this.names.serverKey, this.options.serverKey);
     const address = visitorAddress(request.peer, request.headers['x-forwarded-for'], this.trusted);
     if (address) headers.set(this.names.visitorAddress, address);
+    else this.warnUnknownVisitor(request);
     headers.set(this.names.visitorHost, host);
     // Bodies pass through as they are: nothing is decoded on the way
     headers.set('accept-encoding', 'identity');
     return headers;
   }
 
+  /** A setting is wrong when this happens, and then it happens on every request: said once a minute. */
+  private warnUnknownVisitor(request: Pick<ProxiedRequest, 'peer' | 'logger'>): void {
+    const now = performance.now();
+    if (!request.logger || now - this.warnedAt < 60_000) return;
+    this.warnedAt = now;
+    request.logger.warn({ peer: request.peer }, "auth proxy: the visitor's address can't be told, so none was sent. Check AUTH_TRUSTED_PROXIES, and that each proxy in it sets X-Forwarded-For");
+  }
+
   /** Forwards one request to the service and returns its answer, body unread. */
   async handle(request: ProxiedRequest): Promise<ProxiedResponse> {
-    const { path, query } = forwardedPath(request.url);
+    const url = upstreamUrl(request.url, this.issuer);
     const headers = this.upstreamHeaders(request);
     const method = request.method.toUpperCase();
     const contentLength = Number(request.headers['content-length'] ?? 0);
@@ -209,7 +255,7 @@ export class AuthProxy {
     const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
     let response: Response;
     try {
-      response = await this.fetcher(`${this.issuer}${path}${query}`, {
+      response = await this.fetcher(url.href, {
         method,
         headers,
         body: body as unknown as RequestInit['body'],
@@ -286,6 +332,7 @@ export function mountAuthProxy(api: Pick<FastifyAdapter, 'configure'>, options: 
             peer: request.raw.socket.remoteAddress ?? '',
             body: request.raw,
             signal: serverCtx?.signal,
+            logger: serverCtx?.logger,
           });
           reply.status(answer.status);
           for (const [name, value] of Object.entries(answer.headers)) reply.header(name, value);

@@ -4,8 +4,8 @@ import { inspect } from 'node:util';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApiServer } from '@mariachi/api-facade';
 import { FakeIssuer } from '../test/fake-issuer';
-import { send } from '../test/http';
-import { AuthProxy, type AuthProxyOptions, forwardedPath, mountAuthProxy, rewriteLocation, rewriteSetCookie } from './proxy';
+import { send, sendRaw } from '../test/http';
+import { AuthProxy, type AuthProxyOptions, mountAuthProxy, rewriteLocation, rewriteSetCookie, upstreamUrl } from './proxy';
 
 const silent = { info() {}, warn() {}, error() {}, debug() {}, child: () => silent };
 const SERVER_KEY = 'sk_test_0123456789abcdef';
@@ -25,6 +25,7 @@ async function app(options: Partial<AuthProxyOptions> & { issuerUrl?: string; lo
     visitorHostHeader: options.visitorHostHeader,
     trustedProxies: options.trustedProxies,
     bodyLimitBytes: options.bodyLimitBytes,
+    forwardedCookies: options.forwardedCookies,
     timeoutMs: 5_000,
   });
   const base = await api.listen(0, '127.0.0.1');
@@ -209,11 +210,139 @@ describe('the same-origin proxy', () => {
   });
 
   it('refuses a path that would climb out of the issuer', async () => {
-    for (const path of ['/auth/v1/../admin/users', '/auth/v1/%2e%2e/x', '/auth/v1/a%2fb', '/auth/v1/a%5cb', '/auth/v1/%E0%A4%A']) {
+    for (const path of ['/auth/v1/../admin/users', '/auth/v1/%2e%2e/x', '/auth/v1/a%2fb', '/auth/v1/a%5cb', '/auth/v1/%E0%A4%A', '/auth/v1/..%2fadmin', '/auth/v1/..\\admin\\users']) {
       const res = await send(main.base, { path, headers: { host: 'app.example.com' } });
       expect([400, 404], path).toContain(res.status);
     }
     expect(issuer.requests).toHaveLength(0);
+  });
+
+  describe('a blocked path, written to the socket in other ways', () => {
+    const blocked = ['events', 'events/x', 'admin', 'admin/users', 'admin/generate_link', 'invite', 'generate_link'];
+    const encodeAll = (text: string) => [...text].map((c) => (c === '/' ? c : `%${c.charCodeAt(0).toString(16)}`)).join('');
+    const ways: Array<[string, (path: string) => string]> = [
+      ['as it is', (p) => p],
+      ['# after it', (p) => `${p}#x`],
+      ['# alone', (p) => `${p}#`],
+      ['# and a query', (p) => `${p}#?x=1`],
+      ['# in the query', (p) => `${p}?x=1#y`],
+      ['# in its first segment', (p) => p.replace(/^([^/]+)/, '$1#')],
+      ['an encoded #', (p) => `${p}%23x`],
+      ['an encoded # in its first segment', (p) => p.replace(/^([^/]+)/, '$1%23')],
+      ['a query', (p) => `${p}?x=1`],
+      ['an empty query', (p) => `${p}?`],
+      ['an encoded ?', (p) => `${p}%3fx`],
+      ['a ; parameter', (p) => p.replace(/^([^/]+)/, '$1;x=1')],
+      ['a ; at the end', (p) => `${p};`],
+      ['an encoded ;', (p) => p.replace(/^([^/]+)/, '$1%3b')],
+      ['a slash at the end', (p) => `${p}/`],
+      ['two slashes at the end', (p) => `${p}//`],
+      ['two slashes before it', (p) => `/${p}`],
+      ['three slashes before it', (p) => `//${p}`],
+      ['an encoded slash before it', (p) => `%2f${p}`],
+      ['two slashes inside it', (p) => p.replace('/', '//')],
+      ['a backslash before it', (p) => `\\${p}`],
+      ['backslashes for slashes', (p) => p.replaceAll('/', '\\')],
+      ['a backslash after it', (p) => `${p}\\`],
+      ['an encoded backslash', (p) => `%5c${p}`],
+      ['. before it', (p) => `./${p}`],
+      ['an encoded . before it', (p) => `%2e/${p}`],
+      ['a step in and out', (p) => `token/../${p}`],
+      ['an encoded step in and out', (p) => `token/%2e%2E/${p}`],
+      ['a half encoded step in and out', (p) => `token/.%2e/${p}`],
+      ['an encoded slash in the step', (p) => `token/..%2f${p}`],
+      ['a step out and back', (p) => `../v1/${p}`],
+      ['. after it', (p) => `${p}/.`],
+      ['.. after it', (p) => `${p}/x/..`],
+      ['upper case', (p) => p.toUpperCase()],
+      ['mixed case', (p) => p[0].toUpperCase() + p.slice(1)],
+      ['every letter encoded', encodeAll],
+      ['every letter encoded, upper case', (p) => encodeAll(p.toUpperCase())],
+      ['double encoding', (p) => encodeAll(p).replaceAll('%', '%25')],
+      ['triple encoding', (p) => encodeAll(p).replaceAll('%', '%2525')],
+      ['a double encoded slash', (p) => `%252f${p}`],
+      ['a double encoded #', (p) => `${p}%2523`],
+      ['an encoded tab', (p) => p.replace(/^([^/])/, '$1%09')],
+      ['an encoded NUL', (p) => `${p}%00`],
+      ['an encoded space', (p) => `${p}%20`],
+      ['a letter that folds to ASCII', (p) => p.replace('i', '%C4%B1').replace('s', '%C5%BF')],
+    ];
+
+    it.each(ways)('%s: refused, and nothing reaches the service', async (_way, write) => {
+      for (const path of blocked) {
+        for (const method of ['GET', 'POST']) {
+          const target = `/auth/v1/${write(path)}`;
+          const status = await sendRaw(main.base, method, target);
+          expect([400, 404], `${method} ${target} answered ${status}`).toContain(status);
+          expect(issuer.requests.map((r) => r.url), `${method} ${target}`).toEqual([]);
+        }
+      }
+    });
+  });
+
+  it('refuses a #, an empty segment and a path that parses to another one, on any path, and forwards the rest exactly as sent', async () => {
+    for (const target of ['/auth/v1/token#x', '/auth/v1/token?grant_type=password#x', '/auth/v1//token', '/auth/v1/factors//verify', '/auth/v1/token//', '/auth/v1/token/../user', '/auth/v1/token/%2e%2e/user', '/auth/v1/./user', '/auth/v1/sso\\saml', '/auth/v1/../../t/tn_test/user', '/auth/v1/user;x', '/auth/v1/user%3Bx', '/auth/v1/us%2565r']) {
+      expect(await sendRaw(main.base, 'POST', target), target).toBe(400);
+    }
+    expect(issuer.requests).toHaveLength(0);
+    const fine = ['/token?grant_type=password', '/user', '/user/', '/factors/6a1f0c3e-1d2b-4c5d-8e9f-001122334455/verify', '/.well-known/openid-configuration', '/sso/saml/acs', '/callback?code=a%23b&state=x%2Fy', '/user/identities/a%3Ab', '/administrators', '/token/admin'];
+    for (const path of fine) expect(await sendRaw(main.base, 'POST', `/auth/v1${path}`), path).toBe(200);
+    expect(issuer.requests.map((r) => r.url)).toEqual(fine.map((path) => `/t/${issuer.tenant}${path}`));
+  });
+
+  it('fetches the very URL it checked', async () => {
+    const fetched: string[] = [];
+    const proxy = new AuthProxy({
+      issuer: 'https://auth.example.com/t/x/',
+      serverKey: SERVER_KEY,
+      serverKeyHeader: KEY_HEADER,
+      fetch: async (url) => {
+        fetched.push(String(url));
+        return new Response('{}');
+      },
+    });
+    const ask = (url: string) => proxy.handle({ method: 'GET', url, headers: { host: 'app.example.com' }, peer: '203.0.113.9', body: Readable.from([]) });
+    await ask('/auth/v1/verify?token=a&type=signup');
+    expect(fetched).toEqual([upstreamUrl('/auth/v1/verify?token=a&type=signup', 'https://auth.example.com/t/x').href]);
+    for (const url of ['/auth/v1/invite#x', '/auth/v1/verify#x', '/auth/v1/verify/../invite', 'https://evil.example.com/auth/v1/verify', '/auth/v10/verify']) await expect(ask(url), url).rejects.toThrow();
+    expect(fetched).toHaveLength(1);
+  });
+
+  it('forwards only the cookies it is told to, when told', async () => {
+    const cookie = 'app_session=secret; sb-flow=1; sb-token.0=a=b; other=2';
+    const cases: Array<[string[] | undefined, string | undefined]> = [
+      [undefined, cookie],
+      [['sb-*'], 'sb-flow=1; sb-token.0=a=b'],
+      [['sb-flow', 'other'], 'sb-flow=1; other=2'],
+      [['SB-FLOW'], undefined],
+      [[], undefined],
+    ];
+    for (const [forwardedCookies, expected] of cases) {
+      const own = await app({ forwardedCookies });
+      try {
+        issuer.requests.length = 0;
+        await send(own.base, { path: '/auth/v1/user', headers: { host: 'app.example.com', cookie } });
+        expect(issuer.requests[0].headers.cookie, String(forwardedCookies)).toBe(expected);
+      } finally {
+        await own.api.close();
+      }
+    }
+    expect(() => new AuthProxy({ issuer: issuer.issuer, serverKey: SERVER_KEY, serverKeyHeader: KEY_HEADER, forwardedCookies: ['a b'] })).toThrow(/forwardedCookies/);
+  });
+
+  it('warns that the visitor is unknown, once a minute at most', async () => {
+    const warned: unknown[][] = [];
+    const logger = { ...silent, warn: (...args: unknown[]) => void warned.push(args), child: () => logger };
+    const behind = await app({ trustedProxies: ['127.0.0.1'], logger });
+    try {
+      await send(behind.base, { path: '/auth/v1/user', headers: { host: 'app.example.com', 'x-forwarded-for': '203.0.113.9' } });
+      expect(warned).toHaveLength(0);
+      for (let i = 0; i < 3; i++) await send(behind.base, { path: '/auth/v1/user', headers: { host: 'app.example.com' } });
+      expect(warned).toHaveLength(1);
+      expect(warned[0][1]).toMatch(/AUTH_TRUSTED_PROXIES/);
+    } finally {
+      await behind.api.close();
+    }
   });
 
   it('answers 502 when the service is down', async () => {
@@ -267,7 +396,7 @@ describe('the headers the proxy sets', () => {
       { connection: 'close, X-Auth-Proxy-Key, X-Auth-Proxy-Client-IP, X-Auth-Proxy-Host' },
       // Spelled as some servers read the same header
       { X_Auth_Proxy_Key: 'forged-1', X_Auth_Proxy_Client_IP: '6.6.6.6', X_Auth_Proxy_Host: 'evil.example.com' },
-      { 'X-Forwarded-For': '6.6.6.6', 'X-Forwarded-Host': 'evil.example.com', X_Forwarded_For: '6.6.6.6', Forwarded: 'for=6.6.6.6;host=evil.example.com' },
+      { 'X-Forwarded-For': '6.6.6.6', 'X-Forwarded-Host': 'evil.example.com', X_Forwarded_For: '6.6.6.6', 'Sb-Forwarded-For': '6.6.6.6', Forwarded: 'for=6.6.6.6;host=evil.example.com' },
     ];
     for (const headers of forged) {
       issuer.requests.length = 0;
@@ -437,9 +566,12 @@ describe('the server key', () => {
 });
 
 describe('proxy helpers', () => {
-  it('forwardedPath keeps the path as sent', () => {
-    expect(forwardedPath('/auth/v1/factors/abc/verify?x=%2F')).toEqual({ path: '/factors/abc/verify', query: '?x=%2F' });
-    expect(() => forwardedPath('/auth/v1/admin')).toThrow(/not served/);
+  it('upstreamUrl keeps the path and query as sent', () => {
+    expect(upstreamUrl('/auth/v1/factors/abc/verify?x=%2F', 'https://auth.example.com/t/x').href).toBe('https://auth.example.com/t/x/factors/abc/verify?x=%2F');
+    expect(upstreamUrl('/auth/v1/verify', 'https://auth.example.com').href).toBe('https://auth.example.com/verify');
+    expect(() => upstreamUrl('/auth/v1/admin', 'https://auth.example.com/t/x')).toThrow(/not served/);
+    // An issuer that would swallow the path is refused before it gets here
+    for (const issuer of ['https://auth.example.com/t/x?', 'https://auth.example.com/t/x#']) expect(() => new AuthProxy({ issuer, serverKey: SERVER_KEY, serverKeyHeader: KEY_HEADER }), issuer).toThrow(/no query/);
   });
 
   it('rewriteLocation and rewriteSetCookie leave what is not the issuer alone', () => {

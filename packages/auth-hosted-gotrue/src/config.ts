@@ -1,22 +1,12 @@
-import { isIP } from 'node:net';
 import { registerConfigSection, secret, useConfigSection } from '@mariachi/config';
 import { z } from 'zod';
 import { DEFAULT_VISITOR_ADDRESS_HEADER, DEFAULT_VISITOR_HOST_HEADER, headerNameProblems, SERVER_KEY_PATTERN } from './headers';
+import { isCookiePattern } from './http/cookies';
+import { isAddressOrRange } from './http/client-address';
 import { normalizeIssuer } from './issuer';
 
 /** The name of the config section `registerHostedAuthConfig` adds (`useConfigSection(HOSTED_AUTH_CONFIG)`). */
 export const HOSTED_AUTH_CONFIG = 'hostedAuth';
-
-/** One address (`10.0.0.7`, `::1`) or a range in CIDR form (`10.0.0.0/8`, `fd00::/8`). */
-export function isAddressOrRange(value: string): boolean {
-  const [address, bits, extra] = value.split('/');
-  if (extra !== undefined || !address) return false;
-  const family = isIP(address);
-  if (family === 0) return false;
-  if (bits === undefined) return true;
-  if (!/^\d{1,3}$/.test(bits)) return false;
-  return Number(bits) <= (family === 4 ? 32 : 128);
-}
 
 const issuer = z
   .string()
@@ -30,7 +20,7 @@ const issuer = z
     }
   });
 
-/** The settings, validated. Every one but the two visitor headers and `trustedProxies` is required. */
+/** The settings, validated. Every one but the two visitor headers, `trustedProxies` and `forwardedCookies` is required. */
 export const hostedAuthConfigSchema = z.object({
   /** The app's issuer, exactly as its tokens carry it in `iss`: `https://<service>/t/<tenant>` (`AUTH_ISSUER`). */
   issuer,
@@ -55,7 +45,13 @@ export const hostedAuthConfigSchema = z.object({
    * (`AUTH_TRUSTED_PROXIES`, comma-separated). Only these may say, in `X-Forwarded-For`, who the
    * visitor is. Empty (the default): the visitor is the address the connection comes from.
    */
-  trustedProxies: z.array(z.string().refine(isAddressOrRange, 'an IP address or a CIDR range')).default([]),
+  trustedProxies: z.array(z.string().refine(isAddressOrRange, 'an IP address or a CIDR range of /1 or longer')).default([]),
+  /**
+   * The visitor's cookies that go on to the service, by name, or by prefix with a `*` at the end
+   * (`AUTH_FORWARDED_COOKIES`, comma-separated). Unset: all of them, the app's own session cookies
+   * included.
+   */
+  forwardedCookies: z.array(z.string().refine(isCookiePattern, 'a cookie name, or a prefix ending in *')).optional(),
 }).superRefine((settings, context) => {
   for (const { setting, message } of headerNameProblems(settings)) context.addIssue({ code: z.ZodIssueCode.custom, path: [setting], message });
 });
@@ -63,6 +59,11 @@ export const hostedAuthConfigSchema = z.object({
 export type HostedAuthSettings = z.infer<typeof hostedAuthConfigSchema>;
 
 const optional = (value: string | undefined) => (value ? value : undefined);
+const list = (value: string | undefined) =>
+  optional(value)
+    ?.split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
 
 /**
  * Adds the `hostedAuth` section to `@mariachi/config`, read from the environment:
@@ -77,6 +78,7 @@ const optional = (value: string | undefined) => (value ? value : undefined);
  * | `visitorHostHeader` | `AUTH_VISITOR_HOST_HEADER` (default `X-Forwarded-Host`) |
  * | `eventsSecret` | `AUTH_EVENTS_SECRET` |
  * | `trustedProxies` | `AUTH_TRUSTED_PROXIES` (comma-separated) |
+ * | `forwardedCookies` | `AUTH_FORWARDED_COOKIES` (comma-separated) |
  *
  * Call it once in `src/config.ts`, before `loadConfig()`; a missing or malformed setting then stops
  * the app at boot with `config/invalid`. Read the section with `useHostedAuthConfig()`.
@@ -92,10 +94,8 @@ export function registerHostedAuthConfig(): void {
       visitorAddressHeader: optional(read('AUTH_VISITOR_ADDRESS_HEADER')),
       visitorHostHeader: optional(read('AUTH_VISITOR_HOST_HEADER')),
       eventsSecret: optional(read('AUTH_EVENTS_SECRET')),
-      trustedProxies: optional(read('AUTH_TRUSTED_PROXIES'))
-        ?.split(',')
-        .map((entry) => entry.trim())
-        .filter(Boolean),
+      trustedProxies: list(read('AUTH_TRUSTED_PROXIES')),
+      forwardedCookies: list(read('AUTH_FORWARDED_COOKIES')),
     }),
   });
 }

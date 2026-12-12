@@ -121,8 +121,9 @@ describe('POST /auth/v1/events', () => {
   it('refuses a timestamp more than five minutes off, either way', async () => {
     const event = userEvent('user.created', 'user-late', '2026-12-01T10:00:00.000Z');
     const now = Math.floor(Date.now() / 1000);
-    expect((await send(base, signed(event, { timestamp: now - 301 }))).status).toBe(401);
-    expect((await send(base, signed(event, { timestamp: now + 301 }))).status).toBe(401);
+    // Ten seconds clear of the limit: one second over is back inside it once the clock ticks
+    expect((await send(base, signed(event, { timestamp: now - 310 }))).status).toBe(401);
+    expect((await send(base, signed(event, { timestamp: now + 310 }))).status).toBe(401);
     expect((await send(base, signed(event, { timestamp: now - 290 }))).status).toBe(200);
   });
 

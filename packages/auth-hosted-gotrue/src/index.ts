@@ -5,8 +5,9 @@
  * receiver and the users middleware are in `/http`, the tables in `/schema`, the Postgres store in
  * `/postgres`.
  */
-export { HOSTED_AUTH_CONFIG, hostedAuthConfigSchema, type HostedAuthSettings, isAddressOrRange, registerHostedAuthConfig, useHostedAuthConfig } from './config';
+export { HOSTED_AUTH_CONFIG, hostedAuthConfigSchema, type HostedAuthSettings, registerHostedAuthConfig, useHostedAuthConfig } from './config';
 export { HostedAuthError } from './errors';
+export { isAddressOrRange } from './http/client-address';
 export { normalizeIssuer } from './issuer';
 export { createHostedAuthVerifier, HostedAuthVerifier, type HostedAuthVerifierOptions } from './verifier';
 export {

@@ -20,7 +20,8 @@ export function normalizeIssuer(value: string): string {
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopbackHost(url.hostname))) {
     throw new ConfigError('hosted-auth/invalid-config', 'Hosted auth: the issuer must be https:// (http:// only on localhost)');
   }
-  if (url.search || url.hash || url.username || url.password) {
+  // A bare `?` or `#` at the end parses as no query and no fragment, and would swallow every path put after it
+  if (/[?#]/.test(value) || url.username || url.password) {
     throw new ConfigError('hosted-auth/invalid-config', 'Hosted auth: the issuer has no query, fragment or credentials');
   }
   return value.replace(/\/+$/, '');

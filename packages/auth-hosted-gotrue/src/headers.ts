@@ -12,7 +12,7 @@ export const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'proxy-connection
  * its own), the host (the issuer's is used), and what the service would take as an instruction
  * (`X-JWT-AUD` picks a token's audience in GoTrue).
  */
-const DROPPED = /^(host|forwarded|x-forwarded-.*|x-real-ip|x-client-ip|true-client-ip|cf-connecting-ip|fastly-client-ip|x-cluster-client-ip|x-original-forwarded-for|x-jwt-aud|accept-encoding|expect|content-length)$/;
+const DROPPED = /^(host|forwarded|x-forwarded-.*|x-real-ip|x-client-ip|true-client-ip|cf-connecting-ip|fastly-client-ip|x-cluster-client-ip|x-original-forwarded-for|sb-forwarded-for|x-jwt-aud|accept-encoding|expect|content-length)$/;
 
 /**
  * The family the docs suggest for the proxy's own headers. Dropped from every visitor, also when

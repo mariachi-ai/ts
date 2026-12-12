@@ -1,4 +1,5 @@
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http';
+import { connect } from 'node:net';
 
 export interface Sent {
   status: number;
@@ -21,5 +22,22 @@ export function send(base: string, options: { method?: string; path: string; hea
     );
     req.on('error', reject);
     req.end(options.body);
+  });
+}
+
+/** The status of a request written to the socket as it is, so nothing tidies its target (`fetch` cuts `#` off). */
+export function sendRaw(base: string, method: string, target: string, body = '{}'): Promise<number> {
+  const url = new URL(base);
+  return new Promise((resolve, reject) => {
+    let answer = '';
+    const socket = connect(Number(url.port), url.hostname, () => {
+      socket.write(`${method} ${target} HTTP/1.1\r\nHost: app.example.com\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`);
+    });
+    socket.setTimeout(5_000, () => socket.destroy(new Error(`no answer to ${method} ${target}`)));
+    socket.on('data', (chunk: Buffer) => {
+      answer += chunk.toString('latin1');
+    });
+    socket.on('error', reject);
+    socket.on('close', () => resolve(Number(/^HTTP\/1\.1 (\d{3})/.exec(answer)?.[1] ?? 0)));
   });
 }

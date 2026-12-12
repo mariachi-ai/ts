@@ -14,6 +14,18 @@ export function normalizeAddress(value: string): string {
 }
 
 /**
+ * One address (`10.0.0.7`, `::1`) or a range in CIDR form (`10.0.0.0/8`, `fd00::/8`). Not `/0`, which
+ * is every address there is, nor a range with its length missing (`10.0.0.0/`).
+ */
+export function isAddressOrRange(value: string): boolean {
+  const [address, bits, extra] = value.split('/');
+  const family = isIP(address);
+  if (extra !== undefined || family === 0 || address.includes('%')) return false;
+  if (bits === undefined) return true;
+  return /^[1-9]\d{0,2}$/.test(bits) && Number(bits) <= (family === 4 ? 32 : 128);
+}
+
+/**
  * The app's own reverse proxies: addresses and CIDR ranges. Only a connection from one of them may
  * say who the visitor is (`X-Forwarded-For`) and which host they asked for (`X-Forwarded-Host`).
  */
@@ -23,10 +35,9 @@ export class TrustedProxies {
 
   constructor(entries: readonly string[] = []) {
     for (const entry of entries) {
+      if (!isAddressOrRange(entry.trim())) throw new ConfigError('hosted-auth/invalid-config', `Hosted auth: trusted proxy "${entry}" is not an address or a CIDR range of /1 or longer`);
       const [address, bits] = entry.trim().split('/');
-      const family = isIP(address);
-      if (family === 0) throw new ConfigError('hosted-auth/invalid-config', `Hosted auth: trusted proxy "${entry}" is not an address or CIDR range`);
-      const type = family === 4 ? 'ipv4' : 'ipv6';
+      const type = isIP(address) === 4 ? 'ipv4' : 'ipv6';
       if (bits === undefined) this.list.addAddress(address, type);
       else this.list.addSubnet(address, Number(bits), type);
     }
@@ -66,14 +77,18 @@ export function visitorAddress(peer: string, forwardedFor: string | string[] | u
 
 const HOST = /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?(?::\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](?::\d{1,5})?$/;
 
+/** `value` as a host to send (lower case), or undefined when it isn't one host name or address, with or without a port. */
+export function validHost(value: string | undefined): string | undefined {
+  return value && HOST.test(value) ? value.toLowerCase() : undefined;
+}
+
 /**
  * The host the visitor asked for: what the nearest trusted proxy says in `X-Forwarded-Host` (its
  * last value), else the request's `Host`. Undefined when it isn't a host name.
  */
 export function visitorHost(peer: string, headers: Record<string, string | string[] | undefined>, trusted: TrustedProxies): string | undefined {
   const forwarded = trusted.has(peer) ? headerList(headers['x-forwarded-host']).pop() : undefined;
-  const raw = forwarded || headerList(headers.host)[0];
-  return raw && HOST.test(raw) ? raw.toLowerCase() : undefined;
+  return validHost(forwarded || headerList(headers.host)[0]);
 }
 
 /**
