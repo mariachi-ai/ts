@@ -1,6 +1,6 @@
 import cronParser from 'cron-parser';
 import { z } from 'zod';
-import { JobsError, type Logger } from '@mariachi/core';
+import { JobsError, type Logger, pathSegment } from '@mariachi/core';
 import type {
   DeadLetterEntry,
   EnqueueOptions,
@@ -196,7 +196,7 @@ export class HttpJobBackend implements JobQueue, JobWorker, JobScheduler {
   }
 
   async cancel(jobId: string): Promise<boolean> {
-    const res = await this.call('cancel', 'DELETE', `/runs/${encodeURIComponent(jobId)}`, undefined, [404, 409]);
+    const res = await this.call('cancel', 'DELETE', `/runs/${pathSegment(jobId)}`, undefined, [404, 409]);
     return res.status === 200;
   }
 

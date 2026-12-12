@@ -1,6 +1,6 @@
 import { decodeJwt } from 'jose';
 import { z } from 'zod';
-import { AuthError, fromZodError } from '@mariachi/core';
+import { AuthError, fromZodError, pathSegment } from '@mariachi/core';
 import { ProviderError } from '@mariachi/integrations';
 import type {
   AuthorizationUrlInput,
@@ -126,7 +126,7 @@ export class EntraIdentityClient implements IdentityClient {
   async getUser(id: string): Promise<IdentityUser | null> {
     if (!id) return null;
     try {
-      return toUser(await this.graph('users.get', { method: 'GET', path: `/users/${encodeURIComponent(id)}`, query: { $select: SELECT } }, GraphUser));
+      return toUser(await this.graph('users.get', { method: 'GET', path: `/users/${pathSegment(id)}`, query: { $select: SELECT } }, GraphUser));
     } catch (error) {
       if (error instanceof AuthError && error.metadata?.category === 'not-found') return null;
       throw error;
@@ -185,7 +185,7 @@ export class EntraIdentityClient implements IdentityClient {
   /** Deletes the user; one already gone is no error. Entra keeps it soft-deleted for 30 days. */
   async deleteUser(id: string): Promise<void> {
     try {
-      await this.graph('users.delete', { method: 'DELETE', path: `/users/${encodeURIComponent(id)}` }, z.unknown());
+      await this.graph('users.delete', { method: 'DELETE', path: `/users/${pathSegment(id)}` }, z.unknown());
     } catch (error) {
       if (error instanceof AuthError && error.metadata?.category === 'not-found') return;
       throw error;

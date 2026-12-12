@@ -1,4 +1,4 @@
-import { type Context, fromZodError } from '@mariachi/core';
+import { type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { RevenueCatError } from './errors';
@@ -44,7 +44,7 @@ export function createRevenueCat(config: RevenueCatConfig, deps: RevenueCatDeps 
   const cfg = configSchema.parse(config);
   const base = provider.baseUrl;
   const server = provider.server;
-  const project = `/projects/${segment(cfg.projectId)}`;
+  const project = `/projects/${pathSegment(cfg.projectId)}`;
 
   function call<T>(
     ctx: Context,
@@ -65,7 +65,7 @@ export function createRevenueCat(config: RevenueCatConfig, deps: RevenueCatDeps 
     );
   }
 
-  const customer = (id: string) => `/customers/${segment(id)}`;
+  const customer = (id: string) => `/customers/${pathSegment(id)}`;
   const page = (i: { limit?: number; startingAfter?: string }) => ({ limit: i.limit, starting_after: i.startingAfter });
 
   const activeEntitlements = {
@@ -224,8 +224,4 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw fromZodError(parsed.error, 'Invalid RevenueCat input');
   return parsed.data;
-}
-
-function segment(value: string): string {
-  return encodeURIComponent(value);
 }

@@ -15,7 +15,7 @@ import type {
   TokenSet,
   VerifyEmailInput,
 } from '@mariachi/auth';
-import { AuthError, fromZodError } from '@mariachi/core';
+import { AuthError, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, ProviderError, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { decodeJwt } from 'jose';
 import { z } from 'zod';
@@ -29,6 +29,7 @@ export const DEFAULT_DATABASE_CONNECTION = 'Username-Password-Authentication';
 /** What sign-in asks for: an ID token with the profile and email, and a refresh token. */
 export const DEFAULT_SCOPE = 'openid profile email offline_access';
 /** Auth0's default names for the Google and GitHub social connections. */
+const MANAGEMENT_API = '/api/v2';
 const DEFAULT_CONNECTIONS: Record<IdentityOAuthProvider, string> = { google: 'google-oauth2', github: 'github' };
 
 export interface Auth0IdentityClientConfig extends Auth0Config {
@@ -181,9 +182,9 @@ export class Auth0IdentityClient implements IdentityClient {
   // Users
 
   async getUser(id: string): Promise<IdentityUser | null> {
-    const userId = parse(Id, id);
+    const path = `/users/${pathSegment(parse(Id, id))}`;
     try {
-      return toUser(await this.management('users.get', { method: 'GET', path: `/users/${encodeURIComponent(userId)}` }, Auth0UserSchema));
+      return toUser(await this.management('users.get', { method: 'GET', path }, Auth0UserSchema));
     } catch (error) {
       if (error instanceof ProviderError && error.category === 'not-found') return null;
       throw toAuthError(error, 'auth/invalid-grant', 'the user lookup', 'management');
@@ -239,9 +240,9 @@ export class Auth0IdentityClient implements IdentityClient {
   }
 
   async deleteUser(id: string): Promise<void> {
-    const userId = parse(Id, id);
+    const path = `/users/${pathSegment(parse(Id, id))}`;
     try {
-      await this.management('users.delete', { method: 'DELETE', path: `/users/${encodeURIComponent(userId)}` }, z.unknown());
+      await this.management('users.delete', { method: 'DELETE', path }, z.unknown());
     } catch (error) {
       if (error instanceof ProviderError && error.category === 'not-found') return; // already gone
       throw toAuthError(error, 'auth/invalid-grant', 'the user deletion', 'management');
@@ -249,10 +250,10 @@ export class Auth0IdentityClient implements IdentityClient {
   }
 
   async setPassword(userId: string, password: string): Promise<void> {
-    const id = parse(Id, userId);
+    const path = `/users/${pathSegment(parse(Id, userId))}`;
     const value = parse(Password, password);
     try {
-      await this.management('users.update', { method: 'PATCH', path: `/users/${encodeURIComponent(id)}`, json: { password: value, connection: this.connection } }, z.unknown());
+      await this.management('users.update', { method: 'PATCH', path, json: { password: value, connection: this.connection } }, z.unknown());
     } catch (error) {
       throw toAuthError(error, 'auth/invalid-grant', 'the new password', 'management');
     }
@@ -420,7 +421,7 @@ export class Auth0IdentityClient implements IdentityClient {
   private async management<T>(operation: Auth0Operation, request: Omit<ProviderRequest, 'url' | 'headers'> & { path: string }, schema: z.ZodType<T, z.ZodTypeDef, unknown>): Promise<T> {
     const token = await this.managementToken();
     try {
-      return await this.call(operation, { ...request, path: `/api/v2${request.path}`, headers: { authorization: `Bearer ${token}` } }, schema, 'management');
+      return await this.call(operation, { ...request, path: `${MANAGEMENT_API}${request.path}`, headers: { authorization: `Bearer ${token}` } }, schema, 'management');
     } catch (error) {
       // A revoked or rotated token: fetch a new one next time.
       if (error instanceof ProviderError && error.status === 401) this.managementTokenCache = undefined;

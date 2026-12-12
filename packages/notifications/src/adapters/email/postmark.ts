@@ -48,6 +48,7 @@ export class PostmarkEmailAdapter implements EmailAdapter {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Postmark-Server-Token': this.config.apiKey },
       body: JSON.stringify(body),
+      redirect: 'manual',
     });
     const data = (await res.json().catch(() => ({}))) as { MessageID?: string; ErrorCode?: number; Message?: string };
     if (!res.ok || data.ErrorCode || !data.MessageID) {

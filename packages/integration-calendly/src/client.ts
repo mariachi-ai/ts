@@ -1,4 +1,4 @@
-import { type Context, fromZodError } from '@mariachi/core';
+import { type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { CalendlyError } from './errors';
@@ -126,7 +126,7 @@ export function createCalendly(config: CalendlyConfig, deps: CalendlyDeps = {}) 
     },
     /** One scheduled event, by its URI (or UUID). */
     async get(ctx: Context, event: string): Promise<ScheduledEvent> {
-      return call(ctx, 'scheduledEvents.get', { method: 'GET', path: `/scheduled_events/${uuidFromUri(event)}` }, one(ScheduledEvent));
+      return call(ctx, 'scheduledEvents.get', { method: 'GET', path: `/scheduled_events/${pathSegment(uuidFromUri(event))}` }, one(ScheduledEvent));
     },
     /**
      * Cancels a scheduled event. Calendly refuses (403, `calendly/forbidden`) an event that's already canceled or
@@ -134,7 +134,7 @@ export function createCalendly(config: CalendlyConfig, deps: CalendlyDeps = {}) 
      */
     async cancel(ctx: Context, input: CancelEventInput): Promise<Cancellation> {
       const i = parse(CancelEventInput, input);
-      return call(ctx, 'scheduledEvents.cancel', { method: 'POST', path: `/scheduled_events/${uuidFromUri(i.event)}/cancellation`, json: { reason: i.reason } }, one(Cancellation));
+      return call(ctx, 'scheduledEvents.cancel', { method: 'POST', path: `/scheduled_events/${pathSegment(uuidFromUri(i.event))}/cancellation`, json: { reason: i.reason } }, one(Cancellation));
     },
   };
 
@@ -145,7 +145,7 @@ export function createCalendly(config: CalendlyConfig, deps: CalendlyDeps = {}) 
       return call(
         ctx,
         'invitees.list',
-        { method: 'GET', path: `/scheduled_events/${uuidFromUri(i.event)}/invitees`, query: { status: i.status, email: i.email, sort: i.sort, count: i.count, page_token: i.pageToken } },
+        { method: 'GET', path: `/scheduled_events/${pathSegment(uuidFromUri(i.event))}/invitees`, query: { status: i.status, email: i.email, sort: i.sort, count: i.count, page_token: i.pageToken } },
         pageOf(Invitee),
       );
     },
@@ -155,7 +155,7 @@ export function createCalendly(config: CalendlyConfig, deps: CalendlyDeps = {}) 
     /** One invitee, by their URI (`…/scheduled_events/<event>/invitees/<invitee>`, as a webhook or the embed gives it). */
     async get(ctx: Context, inviteeUri: string): Promise<Invitee> {
       const { eventUuid, inviteeUuid } = inviteeUuids(inviteeUri);
-      return call(ctx, 'invitees.get', { method: 'GET', path: `/scheduled_events/${eventUuid}/invitees/${inviteeUuid}` }, one(Invitee));
+      return call(ctx, 'invitees.get', { method: 'GET', path: `/scheduled_events/${pathSegment(eventUuid)}/invitees/${pathSegment(inviteeUuid)}` }, one(Invitee));
     },
     /**
      * Books an event for an invitee at an open start time (Calendly's Scheduling API): the invitee and hosts get
@@ -202,7 +202,7 @@ export function createCalendly(config: CalendlyConfig, deps: CalendlyDeps = {}) 
     },
     /** Undoes a no-show, by its URI (an invitee's `no_show.uri`) or UUID. */
     async delete(ctx: Context, noShow: string): Promise<void> {
-      await call(ctx, 'noShows.delete', { method: 'DELETE', path: `/invitee_no_shows/${uuidFromUri(noShow)}` }, z.unknown());
+      await call(ctx, 'noShows.delete', { method: 'DELETE', path: `/invitee_no_shows/${pathSegment(uuidFromUri(noShow))}` }, z.unknown());
     },
   };
 
@@ -250,7 +250,7 @@ export function createCalendly(config: CalendlyConfig, deps: CalendlyDeps = {}) 
     },
     /** Deletes a subscription, by its URI or UUID. */
     async delete(ctx: Context, subscription: string): Promise<void> {
-      await call(ctx, 'webhookSubscriptions.delete', { method: 'DELETE', path: `/webhook_subscriptions/${uuidFromUri(subscription)}` }, z.unknown());
+      await call(ctx, 'webhookSubscriptions.delete', { method: 'DELETE', path: `/webhook_subscriptions/${pathSegment(uuidFromUri(subscription))}` }, z.unknown());
     },
   };
 

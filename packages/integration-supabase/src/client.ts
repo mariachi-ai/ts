@@ -1,4 +1,4 @@
-import { type Context, fromZodError } from '@mariachi/core';
+import { type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { SupabaseError } from './errors';
@@ -83,7 +83,7 @@ export function createSupabase(config: SupabaseConfig, deps: SupabaseDeps = {}) 
       } else {
         headers = keyHeaders(cfg.secretKey);
       }
-      return call(ctx, 'functions.invoke', { method: 'POST', path: `/functions/v1/${segment(i.name)}`, headers, json: i.body ?? {} }, schema, {
+      return call(ctx, 'functions.invoke', { method: 'POST', path: `/functions/v1/${pathSegment(i.name)}`, headers, json: i.body ?? {} }, schema, {
         attempts: i.safeToRetry ? undefined : 1,
         safeToRetry: i.safeToRetry,
       });
@@ -109,7 +109,7 @@ export function createSupabase(config: SupabaseConfig, deps: SupabaseDeps = {}) 
     async get(ctx: Context, userId: string): Promise<SupabaseUser | null> {
       const id = parse(GetUserInput, userId);
       try {
-        return await call(ctx, 'admin.users.get', { method: 'GET', path: `/auth/v1/admin/users/${id}` }, SupabaseUser, { authFailure: true });
+        return await call(ctx, 'admin.users.get', { method: 'GET', path: `/auth/v1/admin/users/${pathSegment(id)}` }, SupabaseUser, { authFailure: true });
       } catch (error) {
         if (error instanceof SupabaseError && error.category === 'not-found') return null;
         throw error;
@@ -156,7 +156,7 @@ export function createSupabase(config: SupabaseConfig, deps: SupabaseDeps = {}) 
     async delete(ctx: Context, input: DeleteUserInput): Promise<void> {
       const i = parse(DeleteUserInput, input);
       try {
-        await call(ctx, 'admin.users.delete', { method: 'DELETE', path: `/auth/v1/admin/users/${i.userId}`, json: { should_soft_delete: i.softDelete ?? false } }, z.unknown(), { authFailure: true });
+        await call(ctx, 'admin.users.delete', { method: 'DELETE', path: `/auth/v1/admin/users/${pathSegment(i.userId)}`, json: { should_soft_delete: i.softDelete ?? false } }, z.unknown(), { authFailure: true });
       } catch (error) {
         if (error instanceof SupabaseError && error.category === 'not-found') return;
         throw error;
@@ -180,8 +180,4 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw fromZodError(parsed.error, 'Invalid Supabase input');
   return parsed.data;
-}
-
-function segment(value: string): string {
-  return encodeURIComponent(value);
 }

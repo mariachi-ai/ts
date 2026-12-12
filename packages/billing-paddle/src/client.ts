@@ -1,4 +1,4 @@
-import { ConfigError, type Context, fromZodError } from '@mariachi/core';
+import { ConfigError, type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { PaddleError } from './errors';
@@ -160,11 +160,11 @@ export function createPaddle(config: PaddleConfig, deps: PaddleDeps = {}) {
       return call(ctx, 'customers.create', { method: 'POST', path: '/customers', json }, one(PaddleCustomer));
     },
     async get(ctx: Context | null, customerId: string) {
-      return call(ctx, 'customers.get', { method: 'GET', path: `/customers/${segment(customerId)}` }, one(PaddleCustomer));
+      return call(ctx, 'customers.get', { method: 'GET', path: `/customers/${pathSegment(customerId)}` }, one(PaddleCustomer));
     },
     async update(ctx: Context | null, customerId: string, input: UpdateCustomerInput) {
       const json = parse(UpdateCustomerInput, input);
-      return call(ctx, 'customers.update', { method: 'PATCH', path: `/customers/${segment(customerId)}`, json }, one(PaddleCustomer));
+      return call(ctx, 'customers.update', { method: 'PATCH', path: `/customers/${pathSegment(customerId)}`, json }, one(PaddleCustomer));
     },
     /** One page. `email` matches exactly; archived customers are only listed when `status` asks for them. */
     async list(ctx: Context | null, input: z.input<typeof ListCustomersInput> = {}) {
@@ -173,7 +173,7 @@ export function createPaddle(config: PaddleConfig, deps: PaddleDeps = {}) {
     },
     /** The customer's credit in each currency. Not paginated. */
     async creditBalances(ctx: Context | null, customerId: string) {
-      return call(ctx, 'customers.creditBalances', { method: 'GET', path: `/customers/${segment(customerId)}/credit-balances` }, page(PaddleCreditBalance)).then((r) => r.data);
+      return call(ctx, 'customers.creditBalances', { method: 'GET', path: `/customers/${pathSegment(customerId)}/credit-balances` }, page(PaddleCreditBalance)).then((r) => r.data);
     },
   };
 
@@ -181,7 +181,7 @@ export function createPaddle(config: PaddleConfig, deps: PaddleDeps = {}) {
     /** Signed-in links to the customer portal. Temporary: hand them to the browser, never store them. */
     async create(ctx: Context | null, customerId: string, input: { subscription_ids?: string[] } = {}) {
       const json = parse(z.object({ subscription_ids: z.array(z.string()).max(25).optional() }), input);
-      return call(ctx, 'customerPortalSessions.create', { method: 'POST', path: `/customers/${segment(customerId)}/portal-sessions`, json }, one(PaddlePortalSession));
+      return call(ctx, 'customerPortalSessions.create', { method: 'POST', path: `/customers/${pathSegment(customerId)}/portal-sessions`, json }, one(PaddlePortalSession));
     },
   };
 
@@ -205,7 +205,7 @@ export function createPaddle(config: PaddleConfig, deps: PaddleDeps = {}) {
       return every((after) => subscriptions.list(ctx, { per_page: 200, ...input, after }));
     },
     async get(ctx: Context | null, subscriptionId: string) {
-      return call(ctx, 'subscriptions.get', { method: 'GET', path: `/subscriptions/${segment(subscriptionId)}` }, one(PaddleSubscription));
+      return call(ctx, 'subscriptions.get', { method: 'GET', path: `/subscriptions/${pathSegment(subscriptionId)}` }, one(PaddleSubscription));
     },
     /**
      * `items` is the complete list the subscription should have: an item left out is removed. Changing items needs
@@ -213,26 +213,26 @@ export function createPaddle(config: PaddleConfig, deps: PaddleDeps = {}) {
      */
     async update(ctx: Context | null, subscriptionId: string, input: UpdatePaddleSubscriptionInput) {
       const json = parse(UpdateSubscriptionInput, input);
-      return call(ctx, 'subscriptions.update', { method: 'PATCH', path: `/subscriptions/${segment(subscriptionId)}`, json }, one(PaddleSubscription));
+      return call(ctx, 'subscriptions.update', { method: 'PATCH', path: `/subscriptions/${pathSegment(subscriptionId)}`, json }, one(PaddleSubscription));
     },
     /** What `update` would bill (`immediate_transaction`, `next_transaction`, `update_summary`), without making it. */
     async previewUpdate(ctx: Context | null, subscriptionId: string, input: UpdatePaddleSubscriptionInput) {
       const json = parse(UpdateSubscriptionInput, input);
-      return call(ctx, 'subscriptions.previewUpdate', { method: 'PATCH', path: `/subscriptions/${segment(subscriptionId)}/preview`, json }, one(PaddleSubscriptionPreview));
+      return call(ctx, 'subscriptions.previewUpdate', { method: 'PATCH', path: `/subscriptions/${pathSegment(subscriptionId)}/preview`, json }, one(PaddleSubscriptionPreview));
     },
     /** At the end of the billing period by default (a scheduled change); `immediately` ends it now. */
     async cancel(ctx: Context | null, subscriptionId: string, input: z.input<typeof EffectiveFrom> = {}) {
       const json = parse(EffectiveFrom, input);
-      return call(ctx, 'subscriptions.cancel', { method: 'POST', path: `/subscriptions/${segment(subscriptionId)}/cancel`, json }, one(PaddleSubscription));
+      return call(ctx, 'subscriptions.cancel', { method: 'POST', path: `/subscriptions/${pathSegment(subscriptionId)}/cancel`, json }, one(PaddleSubscription));
     },
     async pause(ctx: Context | null, subscriptionId: string, input: z.input<typeof PauseInput> = {}) {
       const json = parse(PauseInput, input);
-      return call(ctx, 'subscriptions.pause', { method: 'POST', path: `/subscriptions/${segment(subscriptionId)}/pause`, json }, one(PaddleSubscription));
+      return call(ctx, 'subscriptions.pause', { method: 'POST', path: `/subscriptions/${pathSegment(subscriptionId)}/pause`, json }, one(PaddleSubscription));
     },
     /** Only a paused subscription resumes. By default Paddle starts a new billing period and charges for it now. */
     async resume(ctx: Context | null, subscriptionId: string, input: z.input<typeof ResumeInput> = {}) {
       const json = parse(ResumeInput, input);
-      return call(ctx, 'subscriptions.resume', { method: 'POST', path: `/subscriptions/${segment(subscriptionId)}/resume`, json }, one(PaddleSubscription));
+      return call(ctx, 'subscriptions.resume', { method: 'POST', path: `/subscriptions/${pathSegment(subscriptionId)}/resume`, json }, one(PaddleSubscription));
     },
   };
 
@@ -251,12 +251,12 @@ export function createPaddle(config: PaddleConfig, deps: PaddleDeps = {}) {
       return call(ctx, 'transactions.list', { method: 'GET', path: '/transactions', query: listQuery(i) }, page(PaddleTransaction));
     },
     async get(ctx: Context | null, transactionId: string, input: { include?: Array<'adjustments_totals' | 'customer'> } = {}) {
-      return call(ctx, 'transactions.get', { method: 'GET', path: `/transactions/${segment(transactionId)}`, query: { include: input.include?.join(',') } }, one(PaddleTransaction));
+      return call(ctx, 'transactions.get', { method: 'GET', path: `/transactions/${pathSegment(transactionId)}`, query: { include: input.include?.join(',') } }, one(PaddleTransaction));
     },
     /** A link to the invoice PDF, for a billed or completed transaction. It expires after an hour: fetch it when asked. */
     async invoicePdfUrl(ctx: Context | null, transactionId: string, input: { disposition?: 'attachment' | 'inline' } = {}) {
       const answer = z.object({ data: z.object({ url: z.string() }) });
-      return call(ctx, 'transactions.invoice', { method: 'GET', path: `/transactions/${segment(transactionId)}/invoice`, query: { disposition: input.disposition } }, answer).then((r) => r.data.url);
+      return call(ctx, 'transactions.invoice', { method: 'GET', path: `/transactions/${pathSegment(transactionId)}/invoice`, query: { disposition: input.disposition } }, answer).then((r) => r.data.url);
     },
   };
 
@@ -316,9 +316,4 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw fromZodError(parsed.error, 'Invalid Paddle input');
   return parsed.data;
-}
-
-function segment(value: string): string {
-  if (!value) throw fromZodError({ issues: [{ path: ['id'], message: 'an id is required', code: 'custom' }] }, 'Invalid Paddle input');
-  return encodeURIComponent(value);
 }

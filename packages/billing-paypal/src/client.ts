@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { type Context, fromZodError } from '@mariachi/core';
+import { type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { PayPalError } from './errors';
@@ -157,7 +157,7 @@ export function createPayPal(config: PayPalConfig, deps: PayPalDeps = {}) {
       return call(ctx, 'orders.create', { method: 'POST', path: '/v2/checkout/orders', json, headers: REPRESENTATION, idempotencyKey: payPalRequestId('orders.create', i.idempotencyKey) }, Order);
     },
     async get(ctx: Context | null, orderId: string) {
-      return call(ctx, 'orders.get', { method: 'GET', path: `/v2/checkout/orders/${segment(orderId)}` }, Order);
+      return call(ctx, 'orders.get', { method: 'GET', path: `/v2/checkout/orders/${pathSegment(orderId)}` }, Order);
     },
     /**
      * Captures an approved order. Check the capture's status (`purchase_units[0].payments.captures[0].status`)
@@ -173,7 +173,7 @@ export function createPayPal(config: PayPalConfig, deps: PayPalDeps = {}) {
       return call(
         ctx,
         'orders.capture',
-        { method: 'POST', path: `/v2/checkout/orders/${segment(i.orderId)}/capture`, json: {}, headers: REPRESENTATION, idempotencyKey: payPalRequestId('orders.capture', i.idempotencyKey ?? i.orderId) },
+        { method: 'POST', path: `/v2/checkout/orders/${pathSegment(i.orderId)}/capture`, json: {}, headers: REPRESENTATION, idempotencyKey: payPalRequestId('orders.capture', i.idempotencyKey ?? i.orderId) },
         Order,
       );
     },
@@ -181,7 +181,7 @@ export function createPayPal(config: PayPalConfig, deps: PayPalDeps = {}) {
 
   const captures = {
     async get(ctx: Context | null, captureId: string) {
-      return call(ctx, 'captures.get', { method: 'GET', path: `/v2/payments/captures/${segment(captureId)}` }, Capture);
+      return call(ctx, 'captures.get', { method: 'GET', path: `/v2/payments/captures/${pathSegment(captureId)}` }, Capture);
     },
     /** Refunds a capture, in full (no `amount`) or in part. */
     async refund(ctx: Context | null, input: RefundCaptureInput) {
@@ -191,7 +191,7 @@ export function createPayPal(config: PayPalConfig, deps: PayPalDeps = {}) {
       return call(
         ctx,
         'captures.refund',
-        { method: 'POST', path: `/v2/payments/captures/${segment(i.captureId)}/refund`, json, headers: REPRESENTATION, idempotencyKey: payPalRequestId('captures.refund', i.idempotencyKey) },
+        { method: 'POST', path: `/v2/payments/captures/${pathSegment(i.captureId)}/refund`, json, headers: REPRESENTATION, idempotencyKey: payPalRequestId('captures.refund', i.idempotencyKey) },
         Refund,
       );
     },
@@ -199,20 +199,20 @@ export function createPayPal(config: PayPalConfig, deps: PayPalDeps = {}) {
 
   const refunds = {
     async get(ctx: Context | null, refundId: string) {
-      return call(ctx, 'refunds.get', { method: 'GET', path: `/v2/payments/refunds/${segment(refundId)}` }, Refund);
+      return call(ctx, 'refunds.get', { method: 'GET', path: `/v2/payments/refunds/${pathSegment(refundId)}` }, Refund);
     },
   };
 
   /** Subscription payments: PayPal bills a subscription as a v1 sale, whose `billing_agreement_id` is the subscription. */
   const sales = {
     async get(ctx: Context | null, saleId: string) {
-      return call(ctx, 'sales.get', { method: 'GET', path: `/v1/payments/sale/${segment(saleId)}` }, Sale);
+      return call(ctx, 'sales.get', { method: 'GET', path: `/v1/payments/sale/${pathSegment(saleId)}` }, Sale);
     },
   };
 
   const saleRefunds = {
     async get(ctx: Context | null, refundId: string) {
-      return call(ctx, 'saleRefunds.get', { method: 'GET', path: `/v1/payments/refund/${segment(refundId)}` }, SaleRefund);
+      return call(ctx, 'saleRefunds.get', { method: 'GET', path: `/v1/payments/refund/${pathSegment(refundId)}` }, SaleRefund);
     },
   };
 
@@ -276,7 +276,7 @@ export function createPayPal(config: PayPalConfig, deps: PayPalDeps = {}) {
       }
     },
     async get(ctx: Context | null, planId: string) {
-      return call(ctx, 'plans.get', { method: 'GET', path: `/v1/billing/plans/${segment(planId)}` }, PayPalPlan);
+      return call(ctx, 'plans.get', { method: 'GET', path: `/v1/billing/plans/${pathSegment(planId)}` }, PayPalPlan);
     },
   };
 
@@ -303,21 +303,21 @@ export function createPayPal(config: PayPalConfig, deps: PayPalDeps = {}) {
       );
     },
     async get(ctx: Context | null, subscriptionId: string) {
-      return call(ctx, 'subscriptions.get', { method: 'GET', path: `/v1/billing/subscriptions/${segment(subscriptionId)}` }, PayPalSubscription);
+      return call(ctx, 'subscriptions.get', { method: 'GET', path: `/v1/billing/subscriptions/${pathSegment(subscriptionId)}` }, PayPalSubscription);
     },
     /** Stops billing until `activate`. The reason is required by PayPal. */
     async suspend(ctx: Context | null, input: SubscriptionActionInput) {
       const i = parse(SubscriptionActionInput, input);
-      await call(ctx, 'subscriptions.suspend', { method: 'POST', path: `/v1/billing/subscriptions/${segment(i.subscriptionId)}/suspend`, json: { reason: i.reason } }, z.unknown());
+      await call(ctx, 'subscriptions.suspend', { method: 'POST', path: `/v1/billing/subscriptions/${pathSegment(i.subscriptionId)}/suspend`, json: { reason: i.reason } }, z.unknown());
     },
     async activate(ctx: Context | null, input: ActivateSubscriptionInput) {
       const i = parse(ActivateSubscriptionInput, input);
-      await call(ctx, 'subscriptions.activate', { method: 'POST', path: `/v1/billing/subscriptions/${segment(i.subscriptionId)}/activate`, json: { reason: i.reason } }, z.unknown());
+      await call(ctx, 'subscriptions.activate', { method: 'POST', path: `/v1/billing/subscriptions/${pathSegment(i.subscriptionId)}/activate`, json: { reason: i.reason } }, z.unknown());
     },
     /** Cancels at once; PayPal has no cancel-at-period-end. The reason is required by PayPal. */
     async cancel(ctx: Context | null, input: SubscriptionActionInput) {
       const i = parse(SubscriptionActionInput, input);
-      await call(ctx, 'subscriptions.cancel', { method: 'POST', path: `/v1/billing/subscriptions/${segment(i.subscriptionId)}/cancel`, json: { reason: i.reason } }, z.unknown());
+      await call(ctx, 'subscriptions.cancel', { method: 'POST', path: `/v1/billing/subscriptions/${pathSegment(i.subscriptionId)}/cancel`, json: { reason: i.reason } }, z.unknown());
     },
     /**
      * Asks to move the subscription to another plan or quantity. It changes only once the subscriber approves:
@@ -332,7 +332,7 @@ export function createPayPal(config: PayPalConfig, deps: PayPalDeps = {}) {
         quantity: i.quantity === undefined ? undefined : String(i.quantity),
         ...(i.returnUrl ? { application_context: { return_url: i.returnUrl, cancel_url: i.cancelUrl } } : {}),
       };
-      return call(ctx, 'subscriptions.revise', { method: 'POST', path: `/v1/billing/subscriptions/${segment(i.subscriptionId)}/revise`, json }, ReviseResponse);
+      return call(ctx, 'subscriptions.revise', { method: 'POST', path: `/v1/billing/subscriptions/${pathSegment(i.subscriptionId)}/revise`, json }, ReviseResponse);
     },
   };
 
@@ -377,9 +377,4 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw fromZodError(parsed.error, 'Invalid PayPal input');
   return parsed.data;
-}
-
-function segment(value: string): string {
-  if (!value) throw fromZodError({ issues: [{ path: ['id'], message: 'an id is required' }] }, 'Invalid PayPal input');
-  return encodeURIComponent(value);
 }

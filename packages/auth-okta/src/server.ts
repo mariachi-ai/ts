@@ -35,7 +35,7 @@ export function oktaServer(issuer: string): OktaServer {
       "Okta: OKTA_ISSUER must be a custom authorization server, https://{yourOktaDomain}/oauth2/{authorizationServerId} (such as /oauth2/default). The org authorization server's access tokens are only for Okta's own APIs",
     );
   }
-  return { issuer: `${url.origin}/oauth2/${match[1]}`, origin: url.origin, host: url.host, authorizationServerId: match[1]! };
+  return { issuer: `${url.origin}/oauth2/${match[1]}`, origin: url.origin, host: url.host, authorizationServerId: match[1]! }; // mariachi-lint-ignore path-segment: already one segment of a parsed URL
 }
 
 /** The audience a server's access tokens carry: the setting, or `api://default` for the default server. */

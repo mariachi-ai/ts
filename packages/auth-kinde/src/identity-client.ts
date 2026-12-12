@@ -1,5 +1,5 @@
 import { decodeJwt } from 'jose';
-import { AuthError } from '@mariachi/core';
+import { AuthError, pathSegment } from '@mariachi/core';
 import type {
   AuthorizationUrlInput,
   CodeExchangeInput,
@@ -164,7 +164,7 @@ export class KindeIdentityClient implements IdentityClient {
 
   /** Whether the user's identity for `email` is confirmed, as Kinde records it. Unknown is false. */
   private async emailConfirmed(userId: string, email: string): Promise<boolean> {
-    const { identities } = await this.management('users.identities', { method: 'GET', path: `/api/v1/users/${encodeURIComponent(userId)}/identities` }, KindeIdentities);
+    const { identities } = await this.management('users.identities', { method: 'GET', path: `/api/v1/users/${pathSegment(userId)}/identities` }, KindeIdentities);
     const wanted = email.toLowerCase();
     return (identities ?? []).some((i) => i.type === 'email' && (i.email ?? i.name)?.toLowerCase() === wanted && i.is_confirmed === true);
   }

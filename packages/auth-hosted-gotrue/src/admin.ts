@@ -1,5 +1,5 @@
 import { hideContents } from '@mariachi/config';
-import { ConfigError, type Context } from '@mariachi/core';
+import { ConfigError, pathSegment, type Context } from '@mariachi/core';
 import { z } from 'zod';
 import { HostedAuthError } from './errors';
 import { assertServerKey, DEFAULT_VISITOR_HOST_HEADER, headerNameProblem, isCustomHostHeader } from './headers';
@@ -210,8 +210,8 @@ export class HostedAuthAdmin {
 
   /** Makes the user and has the service email them an invitation. */
   async inviteUser(ctx: Context, input: { email: string; data?: Record<string, unknown>; redirectTo?: string; linkHost?: string }): Promise<AdminUser> {
-    const query = input.redirectTo ? `?redirect_to=${encodeURIComponent(input.redirectTo)}` : '';
-    return serviceUser.parse((await this.request(ctx, 'POST', `/invite${query}`, { email: input.email, data: input.data }, this.hostFor(ctx, input.linkHost))).body);
+    const path = input.redirectTo ? `/invite?redirect_to=${encodeURIComponent(input.redirectTo)}` : '/invite';
+    return serviceUser.parse((await this.request(ctx, 'POST', path, { email: input.email, data: input.data }, this.hostFor(ctx, input.linkHost))).body);
   }
 
   /** A sign-in, invitation, recovery or email-change link the app sends itself. Nothing is emailed. */
@@ -278,10 +278,10 @@ export class HostedAuthAdmin {
   }
 }
 
-/** A user's id as one path segment. `encodeURIComponent` leaves dots alone, and `..` would be another path. */
+/** A user's id as one path segment, refused with this package's own error. */
 function userSegment(id: string): string {
   if (!id || id === '.' || id === '..') throw new HostedAuthError('hosted-auth/invalid-input', 'Not a user id', 400);
-  return encodeURIComponent(id);
+  return pathSegment(id);
 }
 
 function hasSignal(ctx: Context): ctx is Context & { request: { signal: AbortSignal } } {

@@ -1,4 +1,4 @@
-import { type Context, fromZodError } from '@mariachi/core';
+import { type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { IntercomError, settingError } from './errors';
@@ -73,16 +73,16 @@ export function createIntercom(config: IntercomConfig, deps: IntercomDeps = {}) 
     /** Updates a contact by Intercom's id. Only the fields given change. */
     async update(ctx: Context, input: UpdateContactInput) {
       const { contactId, ...i } = parse(UpdateContactInput, input);
-      return call(ctx, 'contacts.update', { method: 'PUT', path: `/contacts/${segment(contactId)}`, json: { role: i.role, ...contactBody(i) } }, Contact);
+      return call(ctx, 'contacts.update', { method: 'PUT', path: `/contacts/${pathSegment(contactId)}`, json: { role: i.role, ...contactBody(i) } }, Contact);
     },
     /** One contact by Intercom's id. */
     async get(ctx: Context, contactId: string) {
-      return call(ctx, 'contacts.get', { method: 'GET', path: `/contacts/${segment(required(contactId, 'contactId'))}` }, Contact);
+      return call(ctx, 'contacts.get', { method: 'GET', path: `/contacts/${pathSegment(required(contactId, 'contactId'))}` }, Contact);
     },
     /** One user by the app's own id (users only, not leads), or `null` when there's none. */
     async findByExternalId(ctx: Context, externalId: string): Promise<Contact | null> {
       try {
-        return await call(ctx, 'contacts.findByExternalId', { method: 'GET', path: `/contacts/find_by_external_id/${segment(required(externalId, 'externalId'))}` }, Contact);
+        return await call(ctx, 'contacts.findByExternalId', { method: 'GET', path: `/contacts/find_by_external_id/${pathSegment(required(externalId, 'externalId'))}` }, Contact);
       } catch (error) {
         // 404: no such user. (410 means it was merged into another contact: that's not "none", so it still fails.)
         if (error instanceof IntercomError && error.status === 404) return null;
@@ -97,7 +97,7 @@ export function createIntercom(config: IntercomConfig, deps: IntercomDeps = {}) 
     /** Attaches a company (by Intercom's id, from `companies.createOrUpdate`) to a contact. */
     async attachCompany(ctx: Context, input: { contactId: string; companyId: string }) {
       const i = parse(z.object({ contactId: z.string().min(1), companyId: z.string().min(1) }), input);
-      return call(ctx, 'contacts.attachCompany', { method: 'POST', path: `/contacts/${segment(i.contactId)}/companies`, json: { id: i.companyId } }, Company);
+      return call(ctx, 'contacts.attachCompany', { method: 'POST', path: `/contacts/${pathSegment(i.contactId)}/companies`, json: { id: i.companyId } }, Company);
     },
   };
 
@@ -162,7 +162,7 @@ export function createIntercom(config: IntercomConfig, deps: IntercomDeps = {}) 
     /** One conversation, with its 500 most recent parts. */
     async get(ctx: Context, input: GetConversationInput | string) {
       const i = parse(GetConversationInput, typeof input === 'string' ? { conversationId: input } : input);
-      return call(ctx, 'conversations.get', { method: 'GET', path: `/conversations/${segment(i.conversationId)}`, query: { display_as: i.plaintext ? 'plaintext' : undefined } }, Conversation);
+      return call(ctx, 'conversations.get', { method: 'GET', path: `/conversations/${pathSegment(i.conversationId)}`, query: { display_as: i.plaintext ? 'plaintext' : undefined } }, Conversation);
     },
     /** Replies as a teammate: a `comment` the contact sees, or a `note` only teammates see. */
     async reply(ctx: Context, input: ReplyInput) {
@@ -170,7 +170,7 @@ export function createIntercom(config: IntercomConfig, deps: IntercomDeps = {}) 
       return call(
         ctx,
         'conversations.reply',
-        { method: 'POST', path: `/conversations/${segment(i.conversationId)}/reply`, json: { message_type: i.type, type: 'admin', admin_id: i.adminId, body: i.body, attachment_urls: i.attachmentUrls } },
+        { method: 'POST', path: `/conversations/${pathSegment(i.conversationId)}/reply`, json: { message_type: i.type, type: 'admin', admin_id: i.adminId, body: i.body, attachment_urls: i.attachmentUrls } },
         Conversation,
       );
     },
@@ -180,7 +180,7 @@ export function createIntercom(config: IntercomConfig, deps: IntercomDeps = {}) 
       return call(
         ctx,
         'conversations.close',
-        { method: 'POST', path: `/conversations/${segment(i.conversationId)}/parts`, json: { message_type: 'close', type: 'admin', admin_id: i.adminId, body: i.body } },
+        { method: 'POST', path: `/conversations/${pathSegment(i.conversationId)}/parts`, json: { message_type: 'close', type: 'admin', admin_id: i.adminId, body: i.body } },
         Conversation,
       );
     },
@@ -190,7 +190,7 @@ export function createIntercom(config: IntercomConfig, deps: IntercomDeps = {}) 
     /** Adds a note to a contact, seen only by teammates. */
     async create(ctx: Context, input: CreateNoteInput) {
       const i = parse(CreateNoteInput, input);
-      return call(ctx, 'notes.create', { method: 'POST', path: `/contacts/${segment(i.contactId)}/notes`, json: { body: i.body, admin_id: i.adminId } }, Note);
+      return call(ctx, 'notes.create', { method: 'POST', path: `/contacts/${pathSegment(i.contactId)}/notes`, json: { body: i.body, admin_id: i.adminId } }, Note);
     },
   };
 
@@ -294,8 +294,4 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
 
 function required(value: string, name: string): string {
   return parse(z.string().min(1, `${name} is required`), value);
-}
-
-function segment(value: string): string {
-  return encodeURIComponent(value);
 }

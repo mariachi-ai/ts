@@ -1,4 +1,4 @@
-import { type Context, fromZodError } from '@mariachi/core';
+import { type Context, fromZodError, pathSegment } from '@mariachi/core';
 import {
   type FailureInfo,
   type ProviderDeps,
@@ -128,7 +128,7 @@ export function createZoom(config: ZoomConfig, deps: ZoomDeps = {}) {
      */
     async create(ctx: Context, input: CreateMeetingInput): Promise<Meeting> {
       const { userId, type, ...fields } = parse(CreateMeetingInput, input);
-      return call(ctx, 'meetings.create', { method: 'POST', path: `/users/${encodeURIComponent(userId)}/meetings`, json: { type, ...meetingBody(fields) } }, Meeting);
+      return call(ctx, 'meetings.create', { method: 'POST', path: `/users/${pathSegment(userId)}/meetings`, json: { type, ...meetingBody(fields) } }, Meeting);
     },
     /** One meeting by its number, without the host's links (see `startUrl`). */
     async get(ctx: Context, input: GetMeetingInput): Promise<Meeting> {
@@ -167,7 +167,7 @@ export function createZoom(config: ZoomConfig, deps: ZoomDeps = {}) {
         'meetings.list',
         {
           method: 'GET',
-          path: `/users/${encodeURIComponent(i.userId)}/meetings`,
+          path: `/users/${pathSegment(i.userId)}/meetings`,
           query: { type: i.type, page_size: i.pageSize, next_page_token: i.nextPageToken, from: i.from, to: i.to, timezone: i.timezone },
         },
         MeetingPage,
@@ -270,7 +270,7 @@ export function createZoom(config: ZoomConfig, deps: ZoomDeps = {}) {
     /** A user of the account, by id or email. */
     async get(ctx: Context, userId: string): Promise<User> {
       const id = parse(UserId, userId);
-      return call(ctx, 'users.get', { method: 'GET', path: `/users/${encodeURIComponent(id)}` }, User);
+      return call(ctx, 'users.get', { method: 'GET', path: `/users/${pathSegment(id)}` }, User);
     },
   };
 

@@ -11,7 +11,7 @@ import type {
   SignOutInput,
   TokenSet,
 } from '@mariachi/auth';
-import { AuthError, fromZodError } from '@mariachi/core';
+import { AuthError, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { type CryptoKey, type JWK, type KeyObject, SignJWT, decodeJwt, importJWK, importPKCS8 } from 'jose';
 import { z } from 'zod';
@@ -190,9 +190,9 @@ export class OktaIdentityClient implements IdentityClient {
 
   /** A user by Okta id (or login); `null` when there's none. */
   async getUser(id: string): Promise<IdentityUser | null> {
-    const userId = parse(z.string().min(1), id);
+    const path = `/api/v1/users/${pathSegment(parse(z.string().min(1), id))}`;
     try {
-      return this.toUser(await this.management('users.get', { method: 'GET', path: `/api/v1/users/${encodeURIComponent(userId)}` }, OktaUser));
+      return this.toUser(await this.management('users.get', { method: 'GET', path }, OktaUser));
     } catch (error) {
       if (error instanceof OktaError && error.category === 'not-found') return null;
       throw toAuthError(error);
@@ -245,10 +245,10 @@ export class OktaIdentityClient implements IdentityClient {
 
   /** Deletes a user for good: Okta deactivates an active user on the first delete and deletes on the second, so it's sent twice. Gone already is fine. */
   async deleteUser(id: string): Promise<void> {
-    const userId = parse(z.string().min(1), id);
+    const path = `/api/v1/users/${pathSegment(parse(z.string().min(1), id))}`;
     for (let i = 0; i < 2; i += 1) {
       try {
-        await this.management('users.delete', { method: 'DELETE', path: `/api/v1/users/${encodeURIComponent(userId)}` }, z.unknown());
+        await this.management('users.delete', { method: 'DELETE', path }, z.unknown());
       } catch (error) {
         if (error instanceof OktaError && error.category === 'not-found') return;
         throw toAuthError(error);

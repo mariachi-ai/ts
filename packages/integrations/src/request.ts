@@ -59,6 +59,9 @@ export interface ProviderRequestOptions<T> {
  * against `schema`, and a failed answer turned into the integration's error with its category. This is how an
  * integration's operations call their provider; reach for `callProvider` itself only for a provider that isn't
  * HTTP and JSON.
+ *
+ * Redirects aren't followed: one fails the call with `<integration>/redirected`. It's `unavailable`, as the
+ * provider didn't answer at the address the app has for it, but it isn't retried.
  */
 export async function providerRequest<T>(
   ctx: Context | null,
@@ -72,8 +75,15 @@ export async function providerRequest<T>(
     ctx,
     { ...call, method: request.method },
     async (attempt) => {
-      const response = await doFetch(urlWith(request.url, request.query), { ...init(request), ...(options.deps?.signal ? { signal: options.deps.signal } : {}) });
-      attempt.setStatusCode(response.status);
+      const response = await doFetch(urlWith(request.url, request.query), { ...init(request), redirect: 'manual', ...(options.deps?.signal ? { signal: options.deps.signal } : {}) });
+      if (response.status) attempt.setStatusCode(response.status);
+      if (isRedirect(response)) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new ErrorClass(`${call.integration}/redirected`, `${call.integration} ${call.operation} was answered with a redirect, which isn't followed: check the API address it's called at`, {
+          category: 'unavailable',
+          status: response.status || undefined,
+        });
+      }
       const body = await readBody(response);
       if (!response.ok) {
         const info = options.failure?.(response.status, body) ?? {};
@@ -111,6 +121,14 @@ export async function providerRequest<T>(
       retry: { attempts: 3, unsafe: (request.method === 'POST' || request.method === 'PATCH') && !request.idempotencyKey, ...options.deps?.retry },
     },
   );
+}
+
+/**
+ * The statuses `fetch` would follow. Another 3xx (a 300 that lists several matches) is a failed answer like any other,
+ * for `failure` to read. Some runtimes hide the status of a redirect they didn't follow, and say so in `type`.
+ */
+function isRedirect(response: Response): boolean {
+  return [301, 302, 303, 307, 308].includes(response.status) || response.type === 'opaqueredirect';
 }
 
 function urlWith(url: string, query: ProviderRequest['query']): string {

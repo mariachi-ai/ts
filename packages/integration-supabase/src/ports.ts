@@ -1,4 +1,4 @@
-import { ConfigError } from '@mariachi/core';
+import { ConfigError, pathSegment } from '@mariachi/core';
 import type { SupabaseConfig } from './generated';
 import { projectUrl } from './keys';
 
@@ -61,7 +61,7 @@ export function supabaseStorageConfig(config: SupabaseConfig, options: { bucket:
     endpoint: ref ? `https://${ref}.storage.supabase.co/storage/v1/s3` : `${base}/storage/v1/s3`,
     forcePathStyle: true,
     credentials: { accessKeyId: config.s3AccessKeyId!, secretAccessKey: config.s3SecretAccessKey! },
-    publicBaseUrl: `${base}/storage/v1/object/public/${encodeURIComponent(options.bucket)}`,
+    publicBaseUrl: `${base}/storage/v1/object/public/${pathSegment(options.bucket)}`,
   };
 }
 

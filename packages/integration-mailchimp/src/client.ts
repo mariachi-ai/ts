@@ -1,4 +1,4 @@
-import { ConfigError, type Context, fromZodError } from '@mariachi/core';
+import { ConfigError, type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { MailchimpError } from './errors';
@@ -43,8 +43,8 @@ export function createMailchimp(config: MailchimpConfig, deps: MailchimpDeps = {
   }
   const server = `${prefix}.api.mailchimp.com`;
   const base = `https://${server}/3.0`;
-  const list = `/lists/${segment(cfg.audienceId)}`;
-  const member = (email: string) => `${list}/members/${subscriberHash(email)}`;
+  const list = `/lists/${pathSegment(cfg.audienceId)}`;
+  const member = (email: string) => `${list}/members/${pathSegment(subscriberHash(email))}`;
 
   function call<T>(ctx: Context, operation: MailchimpOperation, request: Omit<ProviderRequest, 'url' | 'headers'> & { path: string }, schema: z.ZodType<T, z.ZodTypeDef, unknown>): Promise<T> {
     const { path, ...rest } = request;
@@ -156,7 +156,7 @@ export function createMailchimp(config: MailchimpConfig, deps: MailchimpDeps = {
       return call(ctx, 'webhooks.list', { method: 'GET', path: `${list}/webhooks` }, WebhookList).then((r) => r.webhooks);
     },
     async delete(ctx: Context, webhookId: string) {
-      await call(ctx, 'webhooks.delete', { method: 'DELETE', path: `${list}/webhooks/${segment(parse(z.string().min(1), webhookId))}` }, z.unknown());
+      await call(ctx, 'webhooks.delete', { method: 'DELETE', path: `${list}/webhooks/${pathSegment(parse(z.string().min(1), webhookId))}` }, z.unknown());
     },
   };
 
@@ -214,8 +214,4 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw fromZodError(parsed.error, 'Invalid Mailchimp input');
   return parsed.data;
-}
-
-function segment(value: string): string {
-  return encodeURIComponent(value);
 }

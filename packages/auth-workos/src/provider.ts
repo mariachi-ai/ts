@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, customFetch, jwtVerify, type JWTVerifyGetKey } from 'jose';
-import { AuthError, isReservedTenantId } from '@mariachi/core';
+import { AuthError, isReservedTenantId, pathSegment } from '@mariachi/core';
 import { ProviderError } from '@mariachi/integrations';
 import { type WorkOSDeps, jwksFetch } from './provider-fetch';
 import type { AuthProvider, AuthProviderWebhookConfig, ResolvedIdentity } from '@mariachi/auth';
@@ -52,12 +52,12 @@ export class WorkOSAuthProvider implements AuthProvider {
     if (this.algorithms.some((a) => HMAC.test(a))) {
       throw new AuthError('auth/invalid-config', 'WorkOS: HMAC algorithms are not accepted; verify through the JWKS');
     }
-    this.issuer = config.issuer ?? `https://${host}/user_management/${config.clientId}`;
+    this.issuer = config.issuer ?? `https://${host}/user_management/${config.clientId}`; // mariachi-lint-ignore path-segment: the token's issuer, compared as it is and never requested
     this.requireClientId = config.requireClientId ?? true;
     this.clockTolerance = config.clockToleranceSeconds ?? 5;
     this.jwks =
       jwks ??
-      createRemoteJWKSet(new URL(config.jwksUrl ?? `https://${host}/sso/jwks/${config.clientId}`), {
+      createRemoteJWKSet(new URL(config.jwksUrl ?? `https://${host}/sso/jwks/${pathSegment(config.clientId)}`), {
         cacheMaxAge: config.jwksCacheMaxAgeMs ?? 600_000,
         cooldownDuration: config.jwksCooldownMs ?? 30_000,
         [customFetch]: jwksFetch(deps),
