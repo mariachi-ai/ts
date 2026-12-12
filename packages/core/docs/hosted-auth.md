@@ -18,7 +18,7 @@ flowchart LR
     API["API routes"] --> MW["authUsersMiddleware"] --> Users[(users)]
     Events["AuthEventsController<br/>POST /auth/v1/events"] --> Users
   end
-  Proxy -->|"+ server key, X-Forwarded-For, X-Forwarded-Host"| Service["auth service<br/>issuer/..."]
+  Proxy -->|"+ server key, the visitor's address and host"| Service["auth service<br/>issuer/..."]
   Service -->|"signed user.* events"| Events
 ```
 
@@ -36,8 +36,8 @@ flowchart LR
 
 ## Settings
 
-Register the section in `src/config.ts`, before `loadConfig()`. Every setting but the last is
-required; a missing or malformed one stops the boot with `config/invalid`.
+Register the section in `src/config.ts`, before `loadConfig()`. Every setting is required but the
+two visitor headers and `trustedProxies`; a missing or malformed one stops the boot with `config/invalid`.
 
 ```ts
 // src/config.ts
@@ -51,10 +51,29 @@ registerHostedAuthConfig();
 | `audience` | `AUTH_AUDIENCE` | The `aud` its tokens carry: the app's tenant id at the service. |
 | `serverKey` | `AUTH_SERVER_KEY` | The app's server key. A secret: shown as `[REDACTED]` when the config is logged. |
 | `serverKeyHeader` | `AUTH_SERVER_KEY_HEADER` | The header the service reads the server key from on proxied requests, as the service documents it. No default: the name is the service's. |
+| `visitorAddressHeader` | `AUTH_VISITOR_ADDRESS_HEADER` | The header the service reads the visitor's address from. Default `X-Forwarded-For`. |
+| `visitorHostHeader` | `AUTH_VISITOR_HOST_HEADER` | The header the service reads the host they asked for from. Default `X-Forwarded-Host`. Set both of these or neither. |
 | `eventsSecret` | `AUTH_EVENTS_SECRET` | `whsec_<base64>`: the secret the events are signed with. A secret. Several joined by `\|` while one is rotated. |
 | `trustedProxies` | `AUTH_TRUSTED_PROXIES` | The app's own load balancers and reverse proxies, comma-separated addresses or CIDR ranges (`10.0.0.0/8`). Empty by default: the visitor is the connection's address. |
 
 Read them with `useHostedAuthConfig()`. The settings object fits every piece below as it is.
+
+### When a gateway overwrites `X-Forwarded-*`
+
+Some hosting gateways between the app and the service put their own values in `X-Forwarded-For` and
+`X-Forwarded-Host`. The service then sees the app server's address for every visitor, and the wrong
+host. If the service reads other headers for the two, name them:
+
+```bash
+AUTH_SERVER_KEY_HEADER=X-Auth-Proxy-Key
+AUTH_VISITOR_ADDRESS_HEADER=X-Auth-Proxy-Client-IP
+AUTH_VISITOR_HOST_HEADER=X-Auth-Proxy-Host
+```
+
+`X-Forwarded-*` is then not sent, so the service never has two accounts of one visitor. The boot
+stops if only one of the two visitor headers is named, if two of the three names are the same, or if
+a name is one the proxy sets, drops or passes on itself (`Authorization`, `Cookie`, `Host`,
+`X-Real-IP`, `Content-Type`, ...).
 
 ## Wiring
 
@@ -99,21 +118,25 @@ only if every token names an organization (`tenantClaim`, default `org_id`, set 
 `mountAuthProxy(api, auth)` adds `/auth/v1/*` (every method) on the API server's root, outside
 its `/api` prefix, and forwards `/auth/v1/<path>?<query>` to `<issuer>/<path>?<query>`:
 
-- **Adds** the server key in `serverKeyHeader`, `X-Forwarded-For` (the visitor's address) and
-  `X-Forwarded-Host` (the host they asked for). The service trusts those two only with the server
-  key, and rate-limits by that address.
-- **Drops** whatever the visitor sent in those headers, and in `Forwarded`, `X-Real-IP` and the
-  like, `X-JWT-AUD`, hop-by-hop headers and `Host`.
+- **Adds** the server key in `serverKeyHeader`, the visitor's address in `visitorAddressHeader`
+  (`X-Forwarded-For`) and the host they asked for in `visitorHostHeader` (`X-Forwarded-Host`). The
+  service trusts those two only with the server key, and rate-limits by that address.
+- **Drops** whatever the visitor sent in those three headers, in any case and any number, and in
+  `X-Forwarded-*`, `X-Auth-Proxy-*`, `Forwarded`, `X-Real-IP` and the like, `X-JWT-AUD`, hop-by-hop
+  headers and `Host`.
 - **The visitor's address** is the connection's, unless the connection comes from one of
   `trustedProxies`: then the address that proxy appended to `X-Forwarded-For`, walking right to
-  left while each hop is trusted. The host is the trusted proxy's last `X-Forwarded-Host`, else
-  `Host`.
+  left while each hop is trusted. It is always one address, never a list. When it can't be told
+  (a trusted proxy that sent no usable `X-Forwarded-For`, a connection with no address), no address
+  is sent: the trusted proxy's own would put every visitor behind it under one rate limit. The host
+  is the trusted proxy's last `X-Forwarded-Host`, else `Host`.
 - **Streams** bodies both ways, up to 1 MiB in (`bodyLimitBytes`; 413 above it), and passes the
   status, headers, redirects and every `Set-Cookie` back. A `Location` into the issuer becomes
   `/auth/v1/...`; a `Set-Cookie` loses its `Domain` and has a `Path` under the issuer moved under
   `/auth/v1`.
-- **Never follows a redirect**: the visitor's cookies and credentials go to the issuer and nowhere
-  else.
+- **Never follows a redirect**: the server key and the visitor's cookies and credentials go to the
+  issuer, over `https://`, and nowhere else. The key isn't passed back either, should the service
+  echo its header.
 - **Never forwards** `/auth/v1/events` (the receiver below) or the admin API (`/admin/*`,
   `/invite`, `/generate_link`): 404, checked on the decoded path. A path that would climb out of
   the issuer (`..`, an encoded `/` or `\`) is 400.
@@ -200,7 +223,12 @@ await admin.deleteUser(ctx, userId);
 ```
 
 Every call sends `Authorization: Bearer <server key>` to `<issuer>/admin/...` (`/invite` for
-invitations) and fails with a `HostedAuthError`:
+invitations), and never follows a redirect. With a `visitorHostHeader` of your own, a call made with
+the `ctx` of a request the app is answering also carries that request's host in it, worked out as the
+proxy does. A call from a job, or one whose host can't be told, carries none, and neither does any call
+while the name is the default. The visitor's address is never sent: the caller is the app's server.
+
+A failed call is a `HostedAuthError`:
 
 | Code | Status | When |
 | --- | --- | --- |
@@ -232,4 +260,7 @@ The client logs as `[HostedAuthAdmin]`, and no error carries the key.
 - **Never put the events route behind an auth strategy, a rate limit or a body parser of your
   own**, and never read its body before the signature is checked.
 - **Never list a range you don't control in `AUTH_TRUSTED_PROXIES`** (`0.0.0.0/0`): anyone
-  could then choose the address the service rate-limits them by.
+  could then choose the address the service rate-limits them by. Nor a proxy that passes on the
+  `X-Forwarded-Host` a visitor sent: have it set or remove that header.
+- **Never let the service believe the visitor headers without the key**, nor read them from two sets
+  of names at once: the set it reads goes with the header the key came in.

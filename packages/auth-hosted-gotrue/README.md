@@ -29,8 +29,20 @@ Guide, with the full wiring and what never to do: [hosted-auth.md](../core/docs/
 | `audience` | `AUTH_AUDIENCE` | The `aud` of its tokens: the app's tenant id |
 | `serverKey` | `AUTH_SERVER_KEY` | Secret. Sent on every proxied request and to the admin API |
 | `serverKeyHeader` | `AUTH_SERVER_KEY_HEADER` | The header the service reads the server key from on proxied requests. Required: the service names it |
+| `visitorAddressHeader` | `AUTH_VISITOR_ADDRESS_HEADER` | Optional. The header the visitor's address goes in. Default `X-Forwarded-For` |
+| `visitorHostHeader` | `AUTH_VISITOR_HOST_HEADER` | Optional. The header the host they asked for goes in. Default `X-Forwarded-Host` |
 | `eventsSecret` | `AUTH_EVENTS_SECRET` | Secret. `whsec_<base64>`, signs the user events |
 | `trustedProxies` | `AUTH_TRUSTED_PROXIES` | Optional. The app's own load balancers, comma-separated addresses or CIDR ranges |
+
+If a gateway between the app and the service overwrites `X-Forwarded-For` and `X-Forwarded-Host`, name
+headers of your own that the service reads instead. Set both or neither; `X-Forwarded-*` is then not
+sent:
+
+```bash
+AUTH_SERVER_KEY_HEADER=X-Auth-Proxy-Key
+AUTH_VISITOR_ADDRESS_HEADER=X-Auth-Proxy-Client-IP
+AUTH_VISITOR_HOST_HEADER=X-Auth-Proxy-Host
+```
 
 ## Why the name
 

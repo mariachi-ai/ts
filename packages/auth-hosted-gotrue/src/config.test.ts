@@ -24,6 +24,8 @@ describe('hostedAuth settings', () => {
       audience: 'tn_abc',
       serverKey: 'sk_live_0123456789abcdef',
       serverKeyHeader: 'X-App-Server-Key',
+      visitorAddressHeader: 'X-Forwarded-For',
+      visitorHostHeader: 'X-Forwarded-Host',
       trustedProxies: ['10.0.0.0/8', '192.168.1.4', 'fd00::/8'],
     });
     // Logging the config never shows the server key or the events secret
@@ -38,6 +40,37 @@ describe('hostedAuth settings', () => {
     expect(useHostedAuthConfig().eventsSecret).toBe(`${env.AUTH_EVENTS_SECRET}|${second}`);
   });
 
+  it("reads the app's own names for the visitor headers", () => {
+    const names = { AUTH_SERVER_KEY_HEADER: 'X-Auth-Proxy-Key', AUTH_VISITOR_ADDRESS_HEADER: 'X-Auth-Proxy-Client-IP', AUTH_VISITOR_HOST_HEADER: 'X-Auth-Proxy-Host' };
+    const config = loadConfig({}, { env: { ...env, ...names } });
+    expect(useHostedAuthConfig()).toMatchObject({ serverKeyHeader: 'X-Auth-Proxy-Key', visitorAddressHeader: 'X-Auth-Proxy-Client-IP', visitorHostHeader: 'X-Auth-Proxy-Host' });
+    expect(JSON.stringify(config)).not.toContain(env.AUTH_SERVER_KEY);
+  });
+
+  it('stops the boot on a bad, clashing or half-set visitor header, without showing the server key', () => {
+    const custom = { AUTH_VISITOR_ADDRESS_HEADER: 'X-Auth-Proxy-Client-IP', AUTH_VISITOR_HOST_HEADER: 'X-Auth-Proxy-Host' };
+    for (const names of [
+      { ...custom, AUTH_VISITOR_ADDRESS_HEADER: 'Cookie' },
+      { ...custom, AUTH_VISITOR_HOST_HEADER: 'Host' },
+      { ...custom, AUTH_VISITOR_HOST_HEADER: 'x-auth-proxy-client-ip' },
+      { ...custom, AUTH_VISITOR_ADDRESS_HEADER: 'x-app-server-key' },
+      { AUTH_VISITOR_ADDRESS_HEADER: 'X-Auth-Proxy-Client-IP' },
+      { AUTH_VISITOR_HOST_HEADER: 'X-Auth-Proxy-Host' },
+    ]) {
+      resetConfig();
+      const thrown = (() => {
+        try {
+          loadConfig({}, { env: { ...env, ...names } });
+        } catch (error) {
+          return error as Error & { code?: string; metadata?: unknown };
+        }
+      })();
+      expect(thrown?.code, JSON.stringify(names)).toBe('config/invalid');
+      expect(thrown?.message).toMatch(/hostedAuth\.visitor(Address|Host)Header|visitor(Address|Host)Header/);
+      expect(JSON.stringify([thrown?.message, thrown?.metadata])).not.toContain(env.AUTH_SERVER_KEY);
+    }
+  });
+
   it('defaults to no trusted proxies', () => {
     loadConfig({}, { env: { ...env, AUTH_TRUSTED_PROXIES: '' } });
     expect(useHostedAuthConfig().trustedProxies).toEqual([]);
@@ -50,6 +83,7 @@ describe('hostedAuth settings', () => {
       ['AUTH_AUDIENCE', ''],
       ['AUTH_SERVER_KEY', ''],
       ['AUTH_SERVER_KEY', 'short'],
+      ['AUTH_SERVER_KEY', 'sk_live_0123456789\nabcdef'],
       ['AUTH_SERVER_KEY_HEADER', ''],
       ['AUTH_SERVER_KEY_HEADER', 'X-Forwarded-For'],
       ['AUTH_SERVER_KEY_HEADER', 'Authorization'],

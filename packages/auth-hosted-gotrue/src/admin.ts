@@ -2,6 +2,8 @@ import { hideContents } from '@mariachi/config';
 import { ConfigError, type Context } from '@mariachi/core';
 import { z } from 'zod';
 import { HostedAuthError } from './errors';
+import { assertServerKey, headerNameProblem, isCustomHostHeader } from './headers';
+import { contextHost, TrustedProxies } from './http/client-address';
 import { normalizeIssuer } from './issuer';
 
 export interface HostedAuthAdminOptions {
@@ -9,6 +11,14 @@ export interface HostedAuthAdminOptions {
   issuer: string;
   /** The app's server key (`AUTH_SERVER_KEY`), sent as `Authorization: Bearer`. */
   serverKey: string;
+  /**
+   * The app's own header for the host a visitor asked for (`AUTH_VISITOR_HOST_HEADER`). Named, a call
+   * made while the app answers a request (its `ctx` is that request's) carries the request's host in
+   * it. Unset or `X-Forwarded-Host`: no host is sent.
+   */
+  visitorHostHeader?: string;
+  /** The app's own reverse proxies (`AUTH_TRUSTED_PROXIES`), which may say that host in `X-Forwarded-Host`. Default none. */
+  trustedProxies?: readonly string[];
   /** How long one call may take, in ms. Default 10 000. */
   timeoutMs?: number;
   /** The `fetch` to call the service with (tests). */
@@ -138,11 +148,20 @@ const USER_EXISTS = new Set(['email_exists', 'phone_exists', 'user_already_exist
  */
 export class HostedAuthAdmin {
   private readonly issuer: string;
+  private readonly trusted: TrustedProxies;
+  /** The app's own host header, when it named one. */
+  private readonly hostHeader: string | undefined;
   private readonly fetcher: typeof fetch;
 
   constructor(private readonly options: HostedAuthAdminOptions) {
     this.issuer = normalizeIssuer(options.issuer);
-    if (!options.serverKey) throw new ConfigError('hosted-auth/invalid-config', 'Hosted auth admin: `serverKey` is required');
+    assertServerKey(options.serverKey, 'Hosted auth admin');
+    this.trusted = new TrustedProxies(options.trustedProxies ?? []);
+    if (isCustomHostHeader(options.visitorHostHeader)) {
+      const problem = headerNameProblem(options.visitorHostHeader);
+      if (problem) throw new ConfigError('hosted-auth/invalid-config', `Hosted auth admin: \`visitorHostHeader\` ${problem}`);
+      this.hostHeader = options.visitorHostHeader;
+    }
     this.fetcher = options.fetch ?? fetch;
     hideContents(this, '[HostedAuthAdmin]');
   }
@@ -208,6 +227,7 @@ export class HostedAuthAdmin {
   }
 
   private async request(ctx: Context, method: string, path: string, body?: unknown): Promise<{ body: unknown; headers: Headers }> {
+    const host = this.hostHeader ? contextHost(ctx, this.trusted) : undefined;
     let response: Response;
     try {
       response = await this.fetcher(`${this.issuer}${path}`, {
@@ -215,9 +235,11 @@ export class HostedAuthAdmin {
         headers: {
           authorization: `Bearer ${this.options.serverKey}`,
           accept: 'application/json',
+          ...(this.hostHeader && host ? { [this.hostHeader]: host } : {}),
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
+        // Never followed: the server key goes to the issuer and nowhere else
         redirect: 'error',
         signal: AbortSignal.any([AbortSignal.timeout(this.options.timeoutMs ?? 10_000), ...(hasSignal(ctx) ? [ctx.request.signal] : [])]),
       });

@@ -1,13 +1,11 @@
 import { isIP } from 'node:net';
 import { registerConfigSection, secret, useConfigSection } from '@mariachi/config';
 import { z } from 'zod';
+import { DEFAULT_VISITOR_ADDRESS_HEADER, DEFAULT_VISITOR_HOST_HEADER, headerNameProblems, SERVER_KEY_PATTERN } from './headers';
 import { normalizeIssuer } from './issuer';
 
 /** The name of the config section `registerHostedAuthConfig` adds (`useConfigSection(HOSTED_AUTH_CONFIG)`). */
 export const HOSTED_AUTH_CONFIG = 'hostedAuth';
-
-/** Headers the server key may not be sent in: the visitor's own, and the ones the proxy sets itself. */
-const RESERVED_HEADERS = /^(authorization|cookie|host|content-.*|transfer-encoding|connection|forwarded|x-forwarded-.*|x-real-ip)$/i;
 
 /** One address (`10.0.0.7`, `::1`) or a range in CIDR form (`10.0.0.0/8`, `fd00::/8`). */
 export function isAddressOrRange(value: string): boolean {
@@ -32,19 +30,24 @@ const issuer = z
     }
   });
 
-/** The settings, validated. Every one but `trustedProxies` is required. */
+/** The settings, validated. Every one but the two visitor headers and `trustedProxies` is required. */
 export const hostedAuthConfigSchema = z.object({
   /** The app's issuer, exactly as its tokens carry it in `iss`: `https://<service>/t/<tenant>` (`AUTH_ISSUER`). */
   issuer,
   /** The `aud` the app's tokens carry: its tenant id at the service (`AUTH_AUDIENCE`). */
   audience: z.string().min(1),
   /** The app's server key: sent to the service on every proxied request and to its admin API (`AUTH_SERVER_KEY`). A secret. */
-  serverKey: secret(z.string().min(16, 'the server key is at least 16 characters')),
+  serverKey: secret(z.string().min(16, 'the server key is at least 16 characters').regex(SERVER_KEY_PATTERN, 'the server key is printable ASCII with no spaces')),
   /** The header the service reads the server key from on proxied requests (`AUTH_SERVER_KEY_HEADER`). */
-  serverKeyHeader: z
-    .string()
-    .regex(/^[A-Za-z0-9-]+$/, 'a header name: letters, digits and hyphens')
-    .refine((name) => !RESERVED_HEADERS.test(name), 'a header the proxy sets or forwards itself'),
+  serverKeyHeader: z.string(),
+  /**
+   * The header the service reads the visitor's address from (`AUTH_VISITOR_ADDRESS_HEADER`). Name
+   * one, with `visitorHostHeader`, when a gateway between the app and the service overwrites
+   * `X-Forwarded-*`; those are then not sent.
+   */
+  visitorAddressHeader: z.string().default(DEFAULT_VISITOR_ADDRESS_HEADER),
+  /** The header the service reads the host the visitor asked for from (`AUTH_VISITOR_HOST_HEADER`). */
+  visitorHostHeader: z.string().default(DEFAULT_VISITOR_HOST_HEADER),
   /** The secret the service signs user events with, `whsec_<base64>`; two joined by `|` during a rotation (`AUTH_EVENTS_SECRET`). A secret. */
   eventsSecret: secret(z.string().regex(/^(v1,)?whsec_[A-Za-z0-9+/]+={0,2}(\|(v1,)?whsec_[A-Za-z0-9+/]+={0,2})*$/, 'whsec_<base64>, or several joined by |')),
   /**
@@ -53,6 +56,8 @@ export const hostedAuthConfigSchema = z.object({
    * visitor is. Empty (the default): the visitor is the address the connection comes from.
    */
   trustedProxies: z.array(z.string().refine(isAddressOrRange, 'an IP address or a CIDR range')).default([]),
+}).superRefine((settings, context) => {
+  for (const { setting, message } of headerNameProblems(settings)) context.addIssue({ code: z.ZodIssueCode.custom, path: [setting], message });
 });
 
 export type HostedAuthSettings = z.infer<typeof hostedAuthConfigSchema>;
@@ -68,6 +73,8 @@ const optional = (value: string | undefined) => (value ? value : undefined);
  * | `audience` | `AUTH_AUDIENCE` |
  * | `serverKey` | `AUTH_SERVER_KEY` |
  * | `serverKeyHeader` | `AUTH_SERVER_KEY_HEADER` |
+ * | `visitorAddressHeader` | `AUTH_VISITOR_ADDRESS_HEADER` (default `X-Forwarded-For`) |
+ * | `visitorHostHeader` | `AUTH_VISITOR_HOST_HEADER` (default `X-Forwarded-Host`) |
  * | `eventsSecret` | `AUTH_EVENTS_SECRET` |
  * | `trustedProxies` | `AUTH_TRUSTED_PROXIES` (comma-separated) |
  *
@@ -82,6 +89,8 @@ export function registerHostedAuthConfig(): void {
       audience: optional(read('AUTH_AUDIENCE')),
       serverKey: optional(read('AUTH_SERVER_KEY')),
       serverKeyHeader: optional(read('AUTH_SERVER_KEY_HEADER')),
+      visitorAddressHeader: optional(read('AUTH_VISITOR_ADDRESS_HEADER')),
+      visitorHostHeader: optional(read('AUTH_VISITOR_HOST_HEADER')),
       eventsSecret: optional(read('AUTH_EVENTS_SECRET')),
       trustedProxies: optional(read('AUTH_TRUSTED_PROXIES'))
         ?.split(',')

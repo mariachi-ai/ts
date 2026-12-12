@@ -52,6 +52,52 @@ describe('HostedAuthAdmin', () => {
     expect(last().headers.authorization).toBe(`Bearer ${SERVER_KEY}`);
   });
 
+  it('sends the server key, JSON headers and nothing else of its own by default', async () => {
+    const ctxOfRequest = { ...ctx, request: { ip: '203.0.113.9', headers: { host: 'app.example.com', cookie: 'sb=1', 'x-forwarded-for': '6.6.6.6' } } };
+    for (const visitorHostHeader of [undefined, 'X-Forwarded-Host']) {
+      await new HostedAuthAdmin({ issuer: issuer.issuer, serverKey: SERVER_KEY, visitorHostHeader }).updateUser(ctxOfRequest, 'u1', {}).catch(() => {});
+      const names = Object.keys(last().headers).filter((name) => !['host', 'connection', 'content-length', 'accept-encoding', 'accept-language', 'sec-fetch-mode', 'user-agent'].includes(name));
+      expect(names.sort()).toEqual(['accept', 'authorization', 'content-type']);
+    }
+  });
+
+  it("sends the request's host in the app's own header, when the call is made for a request", async () => {
+    reply.body = serviceUser('u1');
+    const own = new HostedAuthAdmin({ issuer: issuer.issuer, serverKey: SERVER_KEY, visitorHostHeader: 'X-Auth-Proxy-Host', trustedProxies: ['10.0.0.0/8'] });
+    const hostFor = async (request?: { ip: string; headers: Record<string, string> }) => {
+      const callCtx = { ...ctx, ...(request && { request }) };
+      await own.getUser(callCtx, 'u1');
+      expect(last().headers.authorization).toBe(`Bearer ${SERVER_KEY}`);
+      expect(last().headers['x-forwarded-host']).toBeUndefined();
+      expect(last().headers['x-auth-proxy-client-ip']).toBeUndefined();
+      return last().headers['x-auth-proxy-host'];
+    };
+    expect(await hostFor({ ip: '203.0.113.9', headers: { host: 'app.example.com', 'x-auth-proxy-host': 'evil.example.com' } })).toBe('app.example.com');
+    expect(await hostFor({ ip: '10.0.0.5', headers: { host: 'internal:3000', 'x-forwarded-host': 'app.example.com' } })).toBe('app.example.com');
+    expect(await hostFor({ ip: '203.0.113.9', headers: { host: 'app.example.com', 'x-forwarded-host': 'evil.example.com' } })).toBeUndefined();
+    // A job has no visitor
+    expect(await hostFor()).toBeUndefined();
+    for (const name of ['Authorization', 'Host', 'bad name']) {
+      expect(() => new HostedAuthAdmin({ issuer: issuer.issuer, serverKey: SERVER_KEY, visitorHostHeader: name }), name).toThrow(/visitorHostHeader/);
+    }
+  });
+
+  it('never follows a redirect, and takes the key over https only', async () => {
+    const elsewhere = await new FakeIssuer().start();
+    try {
+      for (const status of [301, 302, 303, 307, 308]) {
+        reply = { status, body: {}, headers: { location: `${elsewhere.issuer.replace('127.0.0.1', 'localhost')}/collect` } };
+        await expect(admin.getUser(ctx, 'u1')).rejects.toMatchObject({ code: 'hosted-auth/upstream-unavailable' });
+        await expect(admin.inviteUser(ctx, { email: 'a@example.com' })).rejects.toMatchObject({ code: 'hosted-auth/upstream-unavailable' });
+      }
+      expect(issuer.requests).toHaveLength(10);
+      expect(elsewhere.requests).toHaveLength(0);
+    } finally {
+      await elsewhere.stop();
+    }
+    expect(() => new HostedAuthAdmin({ issuer: 'http://auth.example.com/t/x', serverKey: SERVER_KEY })).toThrow(/https/);
+  });
+
   it('lists a page of users with the total the service reports', async () => {
     reply = { status: 200, body: { users: [serviceUser('u1'), serviceUser('u2')], aud: 'tn_test' }, headers: { 'x-total-count': '7' } };
     const page = await admin.listUsers(ctx, { page: 2, perPage: 2 });
@@ -106,5 +152,6 @@ describe('HostedAuthAdmin', () => {
     expect(JSON.stringify({ admin })).not.toContain(SERVER_KEY);
     expect(inspect(admin)).not.toContain(SERVER_KEY);
     expect(String(JSON.stringify(admin))).toContain('[HostedAuthAdmin]');
+    expect(() => new HostedAuthAdmin({ issuer: issuer.issuer, serverKey: `${SERVER_KEY}\nx` })).toThrow(/^(?!.*sk_admin).*serverKey/);
   });
 });

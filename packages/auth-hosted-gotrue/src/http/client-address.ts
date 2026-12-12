@@ -1,12 +1,14 @@
 import { BlockList, isIP } from 'node:net';
 import { ConfigError } from '@mariachi/core';
 
-/** An address as it appears in a socket or a header, made comparable: no brackets, no port, no IPv4-in-IPv6 prefix. */
+/** An address as it appears in a socket or a header, made comparable: no brackets, no port, no IPv6 zone, no IPv4-in-IPv6 prefix. */
 export function normalizeAddress(value: string): string {
   let address = value.trim();
   const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(address);
   if (bracketed) address = bracketed[1];
   else if (/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(address)) address = address.slice(0, address.lastIndexOf(':'));
+  // `fe80::1%eth0`: the zone means something on this machine only
+  if (isIP(address) === 6) address = address.split('%')[0];
   const mapped = /^::ffff:(\d{1,3}(\.\d{1,3}){3})$/i.exec(address);
   return mapped ? mapped[1] : address;
 }
@@ -40,29 +42,26 @@ export class TrustedProxies {
   }
 }
 
+/** Every value of a header, in order. An empty one is kept: what comes before it is not the last. */
 function headerList(value: string | string[] | undefined): string[] {
-  const joined = Array.isArray(value) ? value.join(',') : (value ?? '');
-  return joined
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter(Boolean);
+  if (value === undefined) return [];
+  return (Array.isArray(value) ? value.join(',') : value).split(',').map((entry) => entry.trim());
 }
 
 /**
  * Who the visitor is: the connection's own address, unless that is a trusted proxy, in which case
  * the address that proxy put last in `X-Forwarded-For`, and so on while each hop is trusted. A
  * visitor who isn't behind a trusted proxy can write anything in the header and it is ignored.
+ *
+ * Undefined when that can't be told: the connection has no address, or the walk ends at a trusted
+ * proxy (it sent no header, or a hop that isn't an address). The proxy's own address is never
+ * given as the visitor's: every visitor behind it would be counted as one.
  */
-export function visitorAddress(peer: string, forwardedFor: string | string[] | undefined, trusted: TrustedProxies): string {
+export function visitorAddress(peer: string, forwardedFor: string | string[] | undefined, trusted: TrustedProxies): string | undefined {
   let address = normalizeAddress(peer);
   const hops = headerList(forwardedFor);
-  while (trusted.has(address) && hops.length > 0) {
-    const next = normalizeAddress(hops.pop() as string);
-    // A hop that isn't an address ends the walk at the last trusted proxy, never at the visitor's word
-    if (isIP(next) === 0) break;
-    address = next;
-  }
-  return address;
+  while (trusted.has(address)) address = normalizeAddress(hops.pop() ?? '');
+  return isIP(address) === 0 ? undefined : address;
 }
 
 const HOST = /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?(?::\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](?::\d{1,5})?$/;
@@ -73,6 +72,19 @@ const HOST = /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.[A-Za-z0-9]
  */
 export function visitorHost(peer: string, headers: Record<string, string | string[] | undefined>, trusted: TrustedProxies): string | undefined {
   const forwarded = trusted.has(peer) ? headerList(headers['x-forwarded-host']).pop() : undefined;
-  const raw = forwarded ?? headerList(headers.host)[0];
+  const raw = forwarded || headerList(headers.host)[0];
   return raw && HOST.test(raw) ? raw.toLowerCase() : undefined;
+}
+
+/**
+ * The host of the request a context was made for, for a call the app's server makes while it answers
+ * one. Undefined outside a request, and when an `X-Forwarded-Host` is there that can't be put down
+ * to a trusted proxy (`ctx.request.ip` is already the visitor's when the server has `trustProxy` on).
+ */
+export function contextHost(ctx: object, trusted: TrustedProxies): string | undefined {
+  const request = (ctx as { request?: { ip?: unknown; headers?: Record<string, string | string[] | undefined> } }).request;
+  if (!request?.headers) return undefined;
+  const peer = typeof request.ip === 'string' ? request.ip : '';
+  if (request.headers['x-forwarded-host'] !== undefined && !trusted.has(peer)) return undefined;
+  return visitorHost(peer, request.headers, trusted);
 }

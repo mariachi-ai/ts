@@ -1,9 +1,10 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import { Readable, Transform } from 'node:stream';
 import type { FastifyAdapter } from '@mariachi/api-facade';
-import { ConfigError } from '@mariachi/core';
+import { hideContents } from '@mariachi/config';
 import type { RequestContext } from '@mariachi/server';
 import { HostedAuthError } from '../errors';
+import { assertServerKey, comparableName, HOP_BY_HOP, isDroppedRequestHeader, resolveHeaderNames } from '../headers';
 import { normalizeIssuer } from '../issuer';
 import { TrustedProxies, visitorAddress, visitorHost } from './client-address';
 
@@ -12,16 +13,6 @@ export const AUTH_PATH = '/auth/v1';
 
 /** Paths under `AUTH_PATH` that are never forwarded: the events receiver, and the admin API, which only the app's server calls. */
 const NOT_PROXIED = /^\/(events|admin|invite|generate_link)(\/|$)/i;
-
-/** Hop-by-hop headers (RFC 9110 7.6.1), never forwarded either way. */
-const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'proxy-connection', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade']);
-
-/**
- * Request headers the proxy drops: the visitor's word about their address or host (the proxy sets
- * its own), the host (the issuer's is used), and what the service would take as an instruction
- * (`X-JWT-AUD` picks a token's audience in GoTrue).
- */
-const DROPPED_REQUEST = /^(host|forwarded|x-forwarded-.*|x-real-ip|x-client-ip|true-client-ip|cf-connecting-ip|fastly-client-ip|x-cluster-client-ip|x-original-forwarded-for|x-jwt-aud|accept-encoding|expect|content-length)$/i;
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const;
 
@@ -32,6 +23,14 @@ export interface AuthProxyOptions {
   serverKey: string;
   /** The header it goes in (`AUTH_SERVER_KEY_HEADER`). */
   serverKeyHeader: string;
+  /**
+   * The header the visitor's address goes in (`AUTH_VISITOR_ADDRESS_HEADER`). Default
+   * `X-Forwarded-For`. Name another, with `visitorHostHeader`, when something between the app and
+   * the service overwrites `X-Forwarded-*`; those are then not sent at all.
+   */
+  visitorAddressHeader?: string;
+  /** The header the host the visitor asked for goes in (`AUTH_VISITOR_HOST_HEADER`). Default `X-Forwarded-Host`. */
+  visitorHostHeader?: string;
   /** The app's own reverse proxies (`AUTH_TRUSTED_PROXIES`): addresses or CIDR ranges. Default none. */
   trustedProxies?: readonly string[];
   /** The largest request body forwarded, in bytes. Default 1 MiB. */
@@ -142,42 +141,46 @@ function limited(limit: number): Transform {
 export class AuthProxy {
   private readonly issuer: string;
   private readonly trusted: TrustedProxies;
-  private readonly keyHeader: string;
+  private readonly names: ReturnType<typeof resolveHeaderNames>;
+  /** The three names as `comparableName` gives them. */
+  private readonly own: ReadonlySet<string>;
   private readonly fetcher: typeof fetch;
 
   constructor(private readonly options: AuthProxyOptions) {
     this.issuer = normalizeIssuer(options.issuer);
-    if (!options.serverKey) throw new ConfigError('hosted-auth/invalid-config', 'Hosted auth proxy: `serverKey` is required');
-    if (!options.serverKeyHeader || !/^[A-Za-z0-9-]+$/.test(options.serverKeyHeader)) {
-      throw new ConfigError('hosted-auth/invalid-config', 'Hosted auth proxy: `serverKeyHeader` is required, a header name');
-    }
-    this.keyHeader = options.serverKeyHeader.toLowerCase();
-    if (DROPPED_REQUEST.test(this.keyHeader) || HOP_BY_HOP.has(this.keyHeader) || ['authorization', 'cookie'].includes(this.keyHeader)) {
-      throw new ConfigError('hosted-auth/invalid-config', 'Hosted auth proxy: `serverKeyHeader` names a header the proxy sets or forwards itself');
-    }
+    assertServerKey(options.serverKey, 'Hosted auth proxy');
+    this.names = resolveHeaderNames(options, 'Hosted auth proxy');
+    this.own = new Set(Object.values(this.names));
     this.trusted = new TrustedProxies(options.trustedProxies ?? []);
     this.fetcher = options.fetch ?? fetch;
+    // Logged or serialised, it never shows the server key
+    hideContents(this, '[AuthProxy]');
   }
 
-  /** The headers sent to the service: the visitor's, less the ones it may not choose, plus the server key and who the visitor is. */
+  /**
+   * The headers sent to the service: the visitor's, less the ones they may not choose, plus the
+   * server key and who the visitor is. Every copy of the proxy's own three is dropped first: beside
+   * a valid key, the service would believe a forged one. With no address to give, none is sent.
+   */
   upstreamHeaders(request: Pick<ProxiedRequest, 'headers' | 'peer'>): Headers {
     const connectionListed = new Set(
       String(request.headers.connection ?? '')
         .split(',')
-        .map((name) => name.trim().toLowerCase())
+        .map((name) => comparableName(name.trim()))
         .filter(Boolean),
     );
     const headers = new Headers();
     for (const [name, value] of Object.entries(request.headers)) {
-      const lower = name.toLowerCase();
-      if (value === undefined || HOP_BY_HOP.has(lower) || connectionListed.has(lower) || DROPPED_REQUEST.test(lower) || lower === this.keyHeader) continue;
-      for (const entry of Array.isArray(value) ? value : [value]) headers.append(lower, entry);
+      const comparable = comparableName(name);
+      if (value === undefined || isDroppedRequestHeader(comparable) || this.own.has(comparable) || connectionListed.has(comparable)) continue;
+      for (const entry of Array.isArray(value) ? value : [value]) headers.append(name, entry);
     }
     const host = visitorHost(request.peer, request.headers, this.trusted);
     if (!host) throw new HostedAuthError('hosted-auth/invalid-path', 'The request names no valid host', 400);
-    headers.set(this.keyHeader, this.options.serverKey);
-    headers.set('x-forwarded-for', visitorAddress(request.peer, request.headers['x-forwarded-for'], this.trusted));
-    headers.set('x-forwarded-host', host);
+    headers.set(this.names.serverKey, this.options.serverKey);
+    const address = visitorAddress(request.peer, request.headers['x-forwarded-for'], this.trusted);
+    if (address) headers.set(this.names.visitorAddress, address);
+    headers.set(this.names.visitorHost, host);
     // Bodies pass through as they are: nothing is decoded on the way
     headers.set('accept-encoding', 'identity');
     return headers;
@@ -210,7 +213,8 @@ export class AuthProxy {
         method,
         headers,
         body: body as unknown as RequestInit['body'],
-        // A redirect goes back to the browser, never followed here with the visitor's cookies
+        // A redirect goes back to the browser, never followed here: `fetch` would take the server
+        // key and the visitor's cookies along, custom headers even to another origin
         redirect: 'manual',
         signal,
         ...(body ? { duplex: 'half' } : {}),
@@ -226,7 +230,8 @@ export class AuthProxy {
     const decoded = response.headers.has('content-encoding');
     const out: Record<string, string> = {};
     response.headers.forEach((value, name) => {
-      if (name === 'set-cookie' || HOP_BY_HOP.has(name)) return;
+      // Nor the proxy's own headers, should the service echo them: one is the server key
+      if (name === 'set-cookie' || HOP_BY_HOP.has(name) || this.own.has(name)) return;
       // fetch decodes a compressed body, so its encoding and length no longer describe it
       if (decoded && (name === 'content-encoding' || name === 'content-length')) return;
       out[name] = name === 'location' ? rewriteLocation(value, this.issuer) : value;
@@ -248,12 +253,15 @@ type Fastify = Parameters<Configure>[0];
  * `<issuer>/*`, except `/auth/v1/events` (the events receiver, `AuthEventsController`) and the
  * admin API (`/admin`, `/invite`, `/generate_link`), which answer 404 here.
  *
- * - Adds the server key in `serverKeyHeader`, and `X-Forwarded-For` / `X-Forwarded-Host` worked
- *   out from the connection and `trustedProxies`; whatever the visitor sent in those is dropped.
+ * - Adds the server key in `serverKeyHeader`, and the visitor's address and host in
+ *   `visitorAddressHeader` and `visitorHostHeader` (default `X-Forwarded-For` and
+ *   `X-Forwarded-Host`), worked out from the connection and `trustedProxies`; whatever the visitor
+ *   sent in those is dropped. No address is sent when it can't be told.
  * - Streams bodies both ways, passes the status, redirects (`Location`, rewritten into
  *   `/auth/v1` when it points at the issuer) and `Set-Cookie` (made host-only), so the session's
  *   cookies and a passkey belong to the app's own domain.
- * - Never follows a redirect: the visitor's cookies go to the issuer and nowhere else.
+ * - Never follows a redirect: the server key and the visitor's cookies go to the issuer and nowhere
+ *   else.
  *
  * The route is added on the Fastify instance (`api.configure`), because it streams the raw
  * request: the API's authentication, validation and rate limits don't apply to it. The service
