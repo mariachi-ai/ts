@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/auth-hosted-gotrue",
-  "version": "0.0.0",
+  "version": "0.4.0",
   "description": "Sign-in through a hosted, multi-tenant GoTrue-compatible auth service, served on the app's own origin: the /auth/v1 proxy, the ES256 token check, the app's users table, the signed user events and an admin client.",
   "repository": {
     "type": "git",
