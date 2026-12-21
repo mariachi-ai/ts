@@ -205,5 +205,6 @@ place, and a missing prompt throws `ai/prompt-not-found`.
 
 `AIError`: `ai/request-failed` (provider error, with `provider` and `model` in the metadata),
 `ai/providers-exhausted`, `ai/token-budget-exceeded`, `ai/aborted` (the call was cancelled),
+`ai/redirected` (the provider, or the `baseURL` you set, answered with a redirect, which isn't followed),
 `ai/tool-not-found`, `ai/tool-invalid-input`, `ai/max-iterations-exceeded`, `ai/session-not-found`,
 `ai/session-persist-failed`, `ai/prompt-not-found`, `ai/not-supported` and `ai/config`.

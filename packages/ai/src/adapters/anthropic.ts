@@ -1,4 +1,5 @@
 import { AISdkAdapter } from './ai-sdk';
+import { refusingRedirects } from './no-redirects';
 import { lazyPeer } from './peer';
 
 export const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5-5';
@@ -57,7 +58,7 @@ export class AnthropicAdapter extends AISdkAdapter {
       return createAnthropic({
         apiKey: config.apiKey,
         baseURL: anthropicBaseUrl(config.baseURL),
-        fetch: config.allowBetaHeaders ? config.fetch : withoutBetaHeaders(fetch),
+        fetch: refusingRedirects(config.allowBetaHeaders ? fetch : withoutBetaHeaders(fetch), 'anthropic'),
       });
     });
     super('anthropic', async (modelId) => (await provider())(modelId), config.defaultModel ?? DEFAULT_ANTHROPIC_MODEL, {

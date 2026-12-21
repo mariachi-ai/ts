@@ -1,4 +1,5 @@
 ---
+"@mariachi/ai": patch
 "@mariachi/auth": patch
 "@mariachi/auth-auth0": patch
 "@mariachi/auth-cognito": patch
@@ -47,5 +48,8 @@ Hardening for requests to other services.
   is a failed call: `<integration>/redirected` from `providerRequest`, which isn't retried. If a base URL
   you set answers with a redirect, set the address it points to. Downloads of Zoom recordings and Google
   Drive files still follow theirs, and the credential isn't sent on to another origin.
+  The AI adapters (Anthropic, OpenAI, Google) refuse one too, with `ai/redirected`: Anthropic's and
+  Google's keys ride in headers fetch would carry to another origin. A Google Drive upload's resumable
+  PUT isn't followed either.
 - `@mariachi/integrations/testing` has `localProvider`, a provider on a local port, and `assertPathId`, a
   check for an operation that puts an id in its path.

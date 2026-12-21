@@ -127,6 +127,7 @@ export class AISdkAdapter {
     } catch (error) {
       const cancelled = aborted(config, error);
       if (cancelled) throw cancelled;
+      if (error instanceof AIError) throw error;
       throw new AIError('ai/request-failed', error instanceof Error ? error.message : `${this.name} request failed`, {
         provider: this.name,
         model: modelId,

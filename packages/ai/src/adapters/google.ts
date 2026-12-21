@@ -1,5 +1,6 @@
 import type { LanguageModel } from 'ai';
 import { AISdkAdapter } from './ai-sdk';
+import { refusingRedirects } from './no-redirects';
 import { lazyPeer } from './peer';
 
 export interface GoogleAdapterConfig {
@@ -18,7 +19,7 @@ export class GoogleAdapter extends AISdkAdapter {
   constructor(config: GoogleAdapterConfig = {}) {
     const provider = lazyPeer('@ai-sdk/google', 'GoogleAdapter', async () => {
       const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
-      return createGoogleGenerativeAI({ apiKey: config.apiKey, baseURL: config.baseURL, fetch: config.fetch });
+      return createGoogleGenerativeAI({ apiKey: config.apiKey, baseURL: config.baseURL, fetch: refusingRedirects(config.fetch ?? ((input, init) => globalThis.fetch(input, init)), 'google') });
     });
     // The cast bridges two patch versions of the AI SDK's model interface (the provider package may be newer than `ai`).
     super('google', async (modelId) => (await provider())(modelId) as unknown as LanguageModel, config.defaultModel ?? '');

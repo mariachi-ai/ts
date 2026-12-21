@@ -1,4 +1,5 @@
 import { AISdkAdapter } from './ai-sdk';
+import { refusingRedirects } from './no-redirects';
 import { lazyPeer } from './peer';
 
 export interface OpenAIAdapterConfig {
@@ -28,7 +29,7 @@ export class OpenAIAdapter extends AISdkAdapter {
   constructor(config: OpenAIAdapterConfig = {}) {
     const provider = lazyPeer('@ai-sdk/openai', 'OpenAIAdapter', async () => {
       const { createOpenAI } = await import('@ai-sdk/openai');
-      return createOpenAI({ apiKey: config.apiKey, baseURL: config.baseURL, fetch: config.fetch });
+      return createOpenAI({ apiKey: config.apiKey, baseURL: config.baseURL, fetch: refusingRedirects(config.fetch ?? ((input, init) => globalThis.fetch(input, init)), 'openai') });
     });
     const api = config.api ?? (config.baseURL ? 'chat' : 'responses');
     super('openai', async (modelId) => (api === 'chat' ? (await provider()).chat(modelId) : (await provider()).responses(modelId)), config.defaultModel ?? 'gpt-4o-mini');

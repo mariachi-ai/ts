@@ -47,6 +47,23 @@ describe('an upload and redirects', () => {
     expect(elsewhere.requests).toEqual([]);
     await elsewhere.close();
   });
+
+  it("fails when the resumable session's PUT is redirected, and sends the content nowhere else", async () => {
+    const elsewhere = await localProvider();
+    let sessionUrl = '';
+    const moved = await localProvider((r) => {
+      if (r.path === '/token') return { json: { access_token: 't', expires_in: 3600 } };
+      if (r.method === 'POST') return { status: 200, text: '', headers: { location: sessionUrl } };
+      return { status: 307, text: '', headers: { location: `${elsewhere.url}/moved` } };
+    });
+    sessionUrl = `${moved.url}/session`;
+    const client = createGoogleDrive({ serviceAccountJson: JSON.stringify({ type: 'service_account', client_email: 'app@example.iam.gserviceaccount.com', private_key: privateKey, token_uri: 'https://oauth2.googleapis.com/token' }) }, { fetch: moved.fetch });
+    await expect(client.files.upload(ctx, { name: 'big.bin', mimeType: 'application/octet-stream', content: 'x'.repeat(6 * 1024 * 1024) })).rejects.toMatchObject({ status: 307 });
+    expect(moved.requests.filter((r) => r.path !== '/token').map((r) => [r.method, r.path])).toEqual([['POST', expect.stringContaining('/upload/drive/v3/files')], ['PUT', '/session']]);
+    expect(elsewhere.requests).toEqual([]);
+    await moved.close();
+    await elsewhere.close();
+  });
 });
 
 describe('a download and redirects', () => {

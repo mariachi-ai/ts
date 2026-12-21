@@ -226,7 +226,7 @@ export function createGoogleDrive(config: GoogleDriveConfig, deps: GoogleDriveDe
         });
         const session = started.headers.get('location');
         if (!session) throw new GoogleDriveError(`${provider.id}/invalid-response`, `${provider.id} files.upload gave no upload session`, { category: 'unavailable', status: started.status });
-        const response = await send(attempt, 'files.upload', session, { method: 'PUT', headers: { 'content-type': i.mimeType }, body: bytes as NonNullable<RequestInit['body']> });
+        const response = await send(attempt, 'files.upload', session, { method: 'PUT', headers: { 'content-type': i.mimeType }, body: bytes as NonNullable<RequestInit['body']>, redirect: 'manual' });
         return answer(response, 'files.upload', DriveFile);
       });
     },
