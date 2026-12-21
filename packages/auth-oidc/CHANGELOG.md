@@ -1,5 +1,15 @@
 # @mariachi/auth-oidc
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [3c6e48d]
+- Updated dependencies [768c243]
+  - @mariachi/core@0.4.0
+  - @mariachi/auth@0.4.0
+  - @mariachi/integrations@0.4.0
+
 ## 0.3.0
 
 ### Patch Changes

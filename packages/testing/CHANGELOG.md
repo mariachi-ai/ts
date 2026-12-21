@@ -1,5 +1,21 @@
 # @mariachi/testing
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [3c6e48d]
+- Updated dependencies [768c243]
+  - @mariachi/core@0.4.0
+  - @mariachi/ai@0.4.0
+  - @mariachi/jobs@0.4.0
+  - @mariachi/notifications@0.4.0
+  - @mariachi/cache@0.4.0
+  - @mariachi/database@0.4.0
+  - @mariachi/events@0.4.0
+  - @mariachi/search@0.4.0
+  - @mariachi/storage@0.4.0
+
 ## 0.3.0
 
 ### Patch Changes

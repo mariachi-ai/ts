@@ -1,6 +1,6 @@
 {
   "name": "@mariachi/api-facade",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Public HTTP API: controllers, Zod-validated routes, auth strategies, rate limits, OpenAPI and health endpoints.",
   "repository": {
     "type": "git",
