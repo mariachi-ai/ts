@@ -1,3 +1,4 @@
+import { pathSegment } from '@mariachi/core';
 import type { Recording, RecordingFile } from './schemas';
 
 /**
@@ -6,8 +7,8 @@ import type { Recording, RecordingFile } from './schemas';
  */
 export function meetingPathId(id: number | string): string {
   const text = String(id);
-  const once = encodeURIComponent(text);
-  return text.includes('/') ? encodeURIComponent(once) : once;
+  const once = pathSegment(text);
+  return text.includes('/') ? pathSegment(once) : once;
 }
 
 /**

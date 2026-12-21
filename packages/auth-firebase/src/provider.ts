@@ -126,7 +126,7 @@ export class FirebaseAuthProvider implements AuthProvider {
     }
     this.api = createFirebaseApi({ projectId: config.projectId, serviceAccountJson: config.checkRevoked ? config.serviceAccountJson : undefined }, deps);
     this.keys = new KeyStore(this.api, config.keysCooldownMs ?? 30_000);
-    this.issuer = `https://securetoken.google.com/${config.projectId}`;
+    this.issuer = `https://securetoken.google.com/${config.projectId}`; // mariachi-lint-ignore path-segment: the token's issuer, compared as it is and never requested
     this.tolerance = config.clockToleranceSeconds ?? 5;
   }
 

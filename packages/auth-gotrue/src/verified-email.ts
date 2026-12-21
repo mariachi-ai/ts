@@ -1,4 +1,4 @@
-import { AuthError, ConfigError } from '@mariachi/core';
+import { AuthError, ConfigError, pathSegment } from '@mariachi/core';
 import { ProviderError } from '@mariachi/integrations';
 import { type GoTrueDeps, fetchThrough } from './provider-fetch';
 
@@ -94,7 +94,7 @@ export function goTrueVerifiedEmail(config: GoTrueVerifiedEmailConfig, deps: GoT
       const answer = await fetchThrough(
         operation,
         `${base}${path}`,
-        { headers: { accept: 'application/json', ...keyHeaders(serviceKey) }, signal: AbortSignal.timeout(timeoutMs) },
+        { headers: { accept: 'application/json', ...keyHeaders(serviceKey) }, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) },
         { ...deps, fetch: deps.fetch ?? request },
       );
       return { status: answer.status, answer };
@@ -144,7 +144,7 @@ export function goTrueVerifiedEmail(config: GoTrueVerifiedEmailConfig, deps: GoT
     // A confirmation GoTrue gave without sending mail says nothing about who owns the address
     if (!config.trustAutoconfirm && (await autoconfirms(serviceKey))) return { email, verified: false };
 
-    const res = await read('users.get', `/admin/users/${subject}`, "the user's record", serviceKey);
+    const res = await read('users.get', `/admin/users/${pathSegment(subject)}`, "the user's record", serviceKey);
     if (res.status === 404) return { email, verified: false };
     if (!res.answer) throw new AuthError('auth/user-lookup-failed', `GoTrue: reading the user's record answered ${res.status}`, { status: res.status });
     const user = (await res.answer.json().catch(() => null)) as { id?: unknown; email?: unknown; email_confirmed_at?: unknown } | null;

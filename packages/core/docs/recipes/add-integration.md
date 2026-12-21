@@ -94,6 +94,11 @@ export type Acme = ReturnType<typeof createAcme>;
   rejected promise, not a throw.
 - **Zod at both ends:** the input is parsed into a `ValidationError` before anything is sent; the
   answer is checked by `providerRequest`.
+- **Ids in a path** go through `pathSegment` from `@mariachi/core`
+  (`` path: `/contacts/${pathSegment(i.id)}` ``), which encodes the id and refuses an empty one, `.` and
+  `..`. `pnpm lint:conventions` fails on a path built without it.
+- **Redirects** aren't followed: `providerRequest` fails on one. A call made with `fetch` directly sets
+  `redirect: 'manual'` and treats any 3xx as a failure.
 - **`failure(status, body)`** reads the provider's error code into `providerCode` and maps it with
   `mappedFailure(errorMap, code)`. Never keep the provider's message: it can echo the input.
 - **Idempotency keys** on every create and charge the provider takes them for.
@@ -132,6 +137,8 @@ app's workflow.
 - `scriptedFetch` from `@mariachi/integrations/testing` answers the client's requests: no test
   calls the provider.
 - `assertProviderSpans(tracer.spans)` on every test that makes a call.
+- `assertPathId(provider, call)` on every operation that puts an id in its path, with `localProvider()`
+  as the provider: both are from `@mariachi/integrations/testing`.
 - A per-user provider's tests give it a `CredentialResolver` that returns a fixed token and
   connection id, and check the connection id is on the span.
 - A webhook test posts a signed delivery to a `WebhookServer` with `inject`, and a forged one.

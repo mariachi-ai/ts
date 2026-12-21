@@ -1,4 +1,4 @@
-import { ValidationError } from '@mariachi/core';
+import { pathSegment, ValidationError } from '@mariachi/core';
 
 /**
  * The Cal link of an event type, `<username>/<event slug>`: what Cal.com's embed takes as `calLink`, and the path of
@@ -6,7 +6,7 @@ import { ValidationError } from '@mariachi/core';
  */
 export function calLink(username: string, eventSlug?: string): string {
   if (!username.trim()) throw new ValidationError('A Cal link needs the username');
-  return eventSlug ? `${encodeURIComponent(username)}/${encodeURIComponent(eventSlug)}` : encodeURIComponent(username);
+  return eventSlug ? `${pathSegment(username)}/${pathSegment(eventSlug)}` : pathSegment(username);
 }
 
 export interface BookingPageInput {
@@ -27,7 +27,7 @@ export interface BookingPageInput {
  * same for a username and slug the app knows, and adds the answers to prefill.
  */
 export function bookingPageUrl(input: BookingPageInput): string {
-  const url = new URL(`/${calLink(input.username, input.eventSlug)}`, input.origin ?? 'https://cal.com');
+  const url = new URL(`/${calLink(input.username, input.eventSlug)}`, input.origin ?? 'https://cal.com'); // mariachi-lint-ignore path-segment: calLink encodes both
   for (const [field, value] of Object.entries(input.prefill ?? {})) {
     for (const v of Array.isArray(value) ? value : value === undefined ? [] : [value]) url.searchParams.append(field, v);
   }

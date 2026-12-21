@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createContext, fromZodError, MariachiError, WorkflowsError, type Logger } from '@mariachi/core';
+import { createContext, fromZodError, MariachiError, pathSegment, WorkflowsError, type Logger } from '@mariachi/core';
 import { computeRetryDelayMs, parseDurationMs, resolveWakeAt } from '../duration';
 import { matchesScope, newRecordId, newWorkflowRunId, normalizeScope, scopeKey } from '../ids';
 import { WorkflowRegistry } from '../registry';
@@ -150,12 +150,13 @@ export class RestateHttpTransport implements RestateTransport {
     envelope: RestateRunEnvelope,
     idempotencyKey?: string,
   ): Promise<{ invocationId: string }> {
-    const url = `${this.ingressUrl}/${encodeURIComponent(this.serviceName)}/${encodeURIComponent(objectKey)}/run/send`;
+    const url = `${this.ingressUrl}/${pathSegment(this.serviceName)}/${pathSegment(objectKey)}/run/send`;
     const headers = this.headers(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {});
     const res = await this.fetchImpl(url, {
       method: 'POST',
       headers,
       body: JSON.stringify(envelope),
+      redirect: 'manual',
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
@@ -166,11 +167,12 @@ export class RestateHttpTransport implements RestateTransport {
   }
 
   async deliverSignal(objectKey: string, runId: string, name: string, payload: unknown): Promise<void> {
-    const url = `${this.ingressUrl}/${encodeURIComponent(this.serviceName)}/${encodeURIComponent(objectKey)}/signal`;
+    const url = `${this.ingressUrl}/${pathSegment(this.serviceName)}/${pathSegment(objectKey)}/signal`;
     const res = await this.fetchImpl(url, {
       method: 'POST',
       headers: this.headers(),
       body: JSON.stringify({ runId, name, payload: payload ?? null }),
+      redirect: 'manual',
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
@@ -184,17 +186,19 @@ export class RestateHttpTransport implements RestateTransport {
     invocationId: string | undefined,
     reason: string | null,
   ): Promise<void> {
-    const url = `${this.ingressUrl}/${encodeURIComponent(this.serviceName)}/${encodeURIComponent(objectKey)}/cancel`;
+    const url = `${this.ingressUrl}/${pathSegment(this.serviceName)}/${pathSegment(objectKey)}/cancel`;
     await this.fetchImpl(url, {
       method: 'POST',
       headers: this.headers(),
       body: JSON.stringify({ runId, reason }),
+      redirect: 'manual',
     }).catch(() => {});
 
     if (this.adminUrl && invocationId) {
-      await this.fetchImpl(`${this.adminUrl}/invocations/${encodeURIComponent(invocationId)}?mode=cancel`, {
+      await this.fetchImpl(`${this.adminUrl}/invocations/${pathSegment(invocationId)}?mode=cancel`, {
         method: 'DELETE',
         headers: this.headers(),
+        redirect: 'manual',
       }).catch(() => {});
     }
   }
@@ -202,7 +206,7 @@ export class RestateHttpTransport implements RestateTransport {
   async isHealthy(): Promise<boolean> {
     const target = this.adminUrl ? `${this.adminUrl}/health` : `${this.ingressUrl}/restate/health`;
     try {
-      const res = await this.fetchImpl(target, { method: 'GET', headers: this.headers() });
+      const res = await this.fetchImpl(target, { method: 'GET', headers: this.headers(), redirect: 'manual' });
       return res.ok;
     } catch {
       return false;

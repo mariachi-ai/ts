@@ -1,4 +1,4 @@
-import { ConfigError, type Context, ValidationError, fromZodError } from '@mariachi/core';
+import { ConfigError, type Context, pathSegment, ValidationError, fromZodError } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { CrispError, missingSetting } from './errors';
@@ -50,7 +50,7 @@ export function createCrisp(config: CrispConfig, deps: CrispDeps = {}) {
   if (!(TIERS as readonly string[]).includes(tier)) throw new ConfigError('crisp/invalid-token-tier', 'CRISP_TOKEN_TIER is website (a token from the workspace settings) or plugin (a Marketplace plugin token)');
   const base = provider.baseUrl;
   const server = new URL(base).host;
-  const site = `/website/${encodeURIComponent(websiteId)}`;
+  const site = `/website/${pathSegment(websiteId)}`;
 
   function headers(): Record<string, string> {
     if (!cfg.tokenIdentifier || !cfg.tokenKey) {
@@ -78,7 +78,7 @@ export function createCrisp(config: CrispConfig, deps: CrispDeps = {}) {
     },
     /** A profile by its `people_id` or its email. Fails with category `not-found` when there's none. */
     async get(ctx: Context, peopleId: string) {
-      return call(ctx, 'people.get', { method: 'GET', path: `/people/profile/${segment(peopleId)}` }, envelope(PeopleProfile));
+      return call(ctx, 'people.get', { method: 'GET', path: `/people/profile/${pathSegment(peopleId)}` }, envelope(PeopleProfile));
     },
     /** Changes the fields given and keeps the rest. */
     async update(ctx: Context, input: UpdateProfileInput) {
@@ -89,18 +89,18 @@ export function createCrisp(config: CrispConfig, deps: CrispDeps = {}) {
         ...(i.company ? { company: i.company } : {}),
         ...(i.segments ? { segments: i.segments } : {}),
       };
-      await call(ctx, 'people.update', { method: 'PATCH', path: `/people/profile/${segment(i.peopleId)}`, json }, z.unknown());
+      await call(ctx, 'people.update', { method: 'PATCH', path: `/people/profile/${pathSegment(i.peopleId)}`, json }, z.unknown());
     },
     /** Merges these keys into the profile's custom data; other keys stay. */
     async updateData(ctx: Context, input: UpdateDataInput) {
       const i = parse(UpdateDataInput, input);
-      await call(ctx, 'people.updateData', { method: 'PATCH', path: `/people/data/${segment(i.peopleId)}`, json: { data: i.data } }, z.unknown());
+      await call(ctx, 'people.updateData', { method: 'PATCH', path: `/people/data/${pathSegment(i.peopleId)}`, json: { data: i.data } }, z.unknown());
     },
     /** Stacks an event on the profile's timeline, which operators see beside the conversation. */
     async addEvent(ctx: Context, input: AddEventInput) {
       const i = parse(AddEventInput, input);
       const json = { text: i.text, ...(i.data ? { data: i.data } : {}), ...(i.color ? { color: i.color } : {}) };
-      await call(ctx, 'people.addEvent', { method: 'POST', path: `/people/events/${segment(i.peopleId)}`, json }, z.unknown());
+      await call(ctx, 'people.addEvent', { method: 'POST', path: `/people/events/${pathSegment(i.peopleId)}`, json }, z.unknown());
     },
   };
 
@@ -114,7 +114,7 @@ export function createCrisp(config: CrispConfig, deps: CrispDeps = {}) {
         'conversations.list',
         {
           method: 'GET',
-          path: `/conversations/${i.page}`,
+          path: `/conversations/${pathSegment(i.page)}`,
           query: {
             per_page: i.perPage,
             search_query: i.search,
@@ -128,7 +128,7 @@ export function createCrisp(config: CrispConfig, deps: CrispDeps = {}) {
       );
     },
     async get(ctx: Context, sessionId: string) {
-      return call(ctx, 'conversations.get', { method: 'GET', path: `/conversation/${segment(sessionId)}` }, envelope(Conversation));
+      return call(ctx, 'conversations.get', { method: 'GET', path: `/conversation/${pathSegment(sessionId)}` }, envelope(Conversation));
     },
     /**
      * Sends a text message (or a private `note`) as an operator. Crisp takes no idempotency key, so a send is retried
@@ -138,22 +138,22 @@ export function createCrisp(config: CrispConfig, deps: CrispDeps = {}) {
       const i = parse(SendMessageInput, input);
       const user = i.nickname || i.avatar ? { user: { ...(i.nickname ? { nickname: i.nickname } : {}), ...(i.avatar ? { avatar: i.avatar } : {}) } } : {};
       const json = { type: i.type, from: 'operator', origin: 'chat', content: i.content, ...user, ...(i.fingerprint ? { fingerprint: i.fingerprint } : {}) };
-      return call(ctx, 'conversations.sendMessage', { method: 'POST', path: `/conversation/${segment(i.sessionId)}/message`, json }, envelope(SentMessage));
+      return call(ctx, 'conversations.sendMessage', { method: 'POST', path: `/conversation/${pathSegment(i.sessionId)}/message`, json }, envelope(SentMessage));
     },
     /** `resolved`, `unresolved` or `pending`. */
     async setState(ctx: Context, input: SetStateInput) {
       const i = parse(SetStateInput, input);
-      await call(ctx, 'conversations.setState', { method: 'PATCH', path: `/conversation/${segment(i.sessionId)}/state`, json: { state: i.state } }, z.unknown());
+      await call(ctx, 'conversations.setState', { method: 'PATCH', path: `/conversation/${pathSegment(i.sessionId)}/state`, json: { state: i.state } }, z.unknown());
     },
     async resolve(ctx: Context, sessionId: string) {
       await conversations.setState(ctx, { sessionId, state: 'resolved' });
     },
     async getMeta(ctx: Context, sessionId: string) {
-      return call(ctx, 'conversations.getMeta', { method: 'GET', path: `/conversation/${segment(sessionId)}/meta` }, envelope(ConversationMeta));
+      return call(ctx, 'conversations.getMeta', { method: 'GET', path: `/conversation/${pathSegment(sessionId)}/meta` }, envelope(ConversationMeta));
     },
     async updateMeta(ctx: Context, input: UpdateMetaInput) {
       const { sessionId, ...meta } = parse(UpdateMetaInput, input);
-      await call(ctx, 'conversations.updateMeta', { method: 'PATCH', path: `/conversation/${segment(sessionId)}/meta`, json: meta }, z.unknown());
+      await call(ctx, 'conversations.updateMeta', { method: 'PATCH', path: `/conversation/${pathSegment(sessionId)}/meta`, json: meta }, z.unknown());
     },
   };
 
@@ -232,9 +232,4 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw fromZodError(parsed.error, 'Invalid Crisp input');
   return parsed.data;
-}
-
-function segment(value: string): string {
-  if (typeof value !== 'string' || value === '') throw new ValidationError('A Crisp id is a non-empty string');
-  return encodeURIComponent(value);
 }

@@ -1,5 +1,5 @@
 import { decodeJwt } from 'jose';
-import { AuthError } from '@mariachi/core';
+import { AuthError, pathSegment } from '@mariachi/core';
 import type {
   AuthorizationUrlInput,
   CodeExchangeInput,
@@ -17,7 +17,7 @@ import type {
 } from '@mariachi/auth';
 import { ProviderError } from '@mariachi/integrations';
 import type { z } from 'zod';
-import { type StytchDeps, segment, stytchApiBaseUrl, stytchCall } from './api';
+import { type StytchDeps, stytchApiBaseUrl, stytchCall } from './api';
 import { type StytchConfig, type StytchOperation, configSchema } from './generated';
 import {
   StytchAuthenticated,
@@ -176,7 +176,7 @@ export class StytchIdentityClient implements IdentityClient {
     if (!this.cfg.publicToken) throw new AuthError('auth/invalid-config', 'Stytch: social sign-in needs `publicToken` (STYTCH_PUBLIC_TOKEN)');
     const redirect = new URL(input.redirectUri);
     redirect.searchParams.set('state', input.state);
-    const url = new URL(`${stytchApiBaseUrl(this.cfg.projectId)}/v1/public/oauth/${OAUTH_PROVIDERS[input.provider]}/start`);
+    const url = new URL(`${stytchApiBaseUrl(this.cfg.projectId)}/v1/public/oauth/${pathSegment(OAUTH_PROVIDERS[input.provider])}/start`);
     url.searchParams.set('public_token', this.cfg.publicToken);
     url.searchParams.set('login_redirect_url', redirect.toString());
     url.searchParams.set('signup_redirect_url', redirect.toString());
@@ -222,8 +222,9 @@ export class StytchIdentityClient implements IdentityClient {
   }
 
   async getUser(id: string): Promise<IdentityUser | null> {
+    const path = `/v1/users/${pathSegment(id)}`;
     try {
-      return stytchIdentityUser(await this.call('users.get', { method: 'GET', path: `/v1/users/${segment(id)}` }, StytchUserResponse));
+      return stytchIdentityUser(await this.call('users.get', { method: 'GET', path }, StytchUserResponse));
     } catch (error) {
       if (error instanceof ProviderError && error.category === 'not-found') return null;
       throw this.error(error, 'auth/identity-provider');
@@ -249,7 +250,7 @@ export class StytchIdentityClient implements IdentityClient {
       }
       const res = await this.call('passwords.create', { method: 'POST', path: '/v1/passwords', json: { email: input.email, password: input.password, name } }, StytchUserCreated);
       if (!input.externalId) return stytchIdentityUser(res.user);
-      const updated = await this.call('users.update', { method: 'PUT', path: `/v1/users/${segment(res.user_id)}`, json: { external_id: input.externalId } }, StytchUserCreated);
+      const updated = await this.call('users.update', { method: 'PUT', path: `/v1/users/${pathSegment(res.user_id)}`, json: { external_id: input.externalId } }, StytchUserCreated);
       return stytchIdentityUser(updated.user);
     } catch (error) {
       throw this.error(error, 'auth/invalid-grant');
@@ -257,8 +258,9 @@ export class StytchIdentityClient implements IdentityClient {
   }
 
   async deleteUser(id: string): Promise<void> {
+    const path = `/v1/users/${pathSegment(id)}`;
     try {
-      await this.call('users.delete', { method: 'DELETE', path: `/v1/users/${segment(id)}` }, StytchOk);
+      await this.call('users.delete', { method: 'DELETE', path }, StytchOk);
     } catch (error) {
       if (error instanceof ProviderError && error.category === 'not-found') return;
       throw this.error(error, 'auth/identity-provider');

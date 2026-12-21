@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ConfigError, type Context, fromZodError } from '@mariachi/core';
+import { ConfigError, type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type ProviderAttempt, type ProviderDeps, type ProviderRequest, callProvider, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { GoogleDriveError, failedResponse, failure } from './errors';
@@ -180,7 +180,7 @@ export function createGoogleDrive(config: GoogleDriveConfig, deps: GoogleDriveDe
     /** One file's metadata. */
     async get(ctx: Context, input: z.input<typeof FileInput>) {
       const i = parse(FileInput, input);
-      return call(ctx, 'files.get', { method: 'GET', path: `/drive/v3/files/${segment(i.fileId)}`, query: { ...allDrives, fields: i.fields ?? FILE_FIELDS } }, DriveFile);
+      return call(ctx, 'files.get', { method: 'GET', path: `/drive/v3/files/${pathSegment(i.fileId)}`, query: { ...allDrives, fields: i.fields ?? FILE_FIELDS } }, DriveFile);
     },
     /**
      * A stored file's content, in memory. A Google Doc, Sheet or Slides has none to download (`google-drive/not-downloadable`):
@@ -188,13 +188,13 @@ export function createGoogleDrive(config: GoogleDriveConfig, deps: GoogleDriveDe
      */
     async download(ctx: Context, input: { fileId: string }): Promise<FileContent> {
       const i = parse(FileInput, input);
-      const url = `${base}/drive/v3/files/${segment(i.fileId)}?alt=media&supportsAllDrives=true`;
+      const url = `${base}/drive/v3/files/${pathSegment(i.fileId)}?alt=media&supportsAllDrives=true`;
       return raw(ctx, 'files.download', 'GET', false, (auth, attempt) => content(attempt, 'files.download', url, auth));
     },
     /** A Google Doc, Sheet, Slides or Drawing in another format (`EXPORT_MIME_TYPES`), up to 10 MB. */
     async export(ctx: Context, input: z.input<typeof ExportInput>): Promise<FileContent> {
       const i = parse(ExportInput, input);
-      const url = `${base}/drive/v3/files/${segment(i.fileId)}/export?mimeType=${encodeURIComponent(i.mimeType)}`;
+      const url = `${base}/drive/v3/files/${pathSegment(i.fileId)}/export?mimeType=${encodeURIComponent(i.mimeType)}`;
       return raw(ctx, 'files.export', 'GET', false, (auth, attempt) => content(attempt, 'files.export', url, auth));
     },
     /**
@@ -214,6 +214,7 @@ export function createGoogleDrive(config: GoogleDriveConfig, deps: GoogleDriveDe
             method: 'POST',
             headers: { authorization, 'content-type': `multipart/related; boundary=${boundary}` },
             body: body as NonNullable<RequestInit['body']>,
+            redirect: 'manual',
           });
           return answer(response, 'files.upload', DriveFile);
         }
@@ -221,10 +222,11 @@ export function createGoogleDrive(config: GoogleDriveConfig, deps: GoogleDriveDe
           method: 'POST',
           headers: { authorization, 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': i.mimeType, 'x-upload-content-length': String(bytes.byteLength) },
           body: JSON.stringify(metadata),
+          redirect: 'manual',
         });
         const session = started.headers.get('location');
         if (!session) throw new GoogleDriveError(`${provider.id}/invalid-response`, `${provider.id} files.upload gave no upload session`, { category: 'unavailable', status: started.status });
-        const response = await send(attempt, 'files.upload', session, { method: 'PUT', headers: { 'content-type': i.mimeType }, body: bytes as NonNullable<RequestInit['body']> });
+        const response = await send(attempt, 'files.upload', session, { method: 'PUT', headers: { 'content-type': i.mimeType }, body: bytes as NonNullable<RequestInit['body']>, redirect: 'manual' });
         return answer(response, 'files.upload', DriveFile);
       });
     },
@@ -236,7 +238,7 @@ export function createGoogleDrive(config: GoogleDriveConfig, deps: GoogleDriveDe
         'files.update',
         {
           method: 'PATCH',
-          path: `/drive/v3/files/${segment(i.fileId)}`,
+          path: `/drive/v3/files/${pathSegment(i.fileId)}`,
           query: { addParents: i.addParent, removeParents: i.removeParent, ...allDrives, fields: i.fields ?? FILE_FIELDS },
           json: { name: i.name, description: i.description, starred: i.starred, appProperties: i.appProperties },
         },
@@ -247,12 +249,12 @@ export function createGoogleDrive(config: GoogleDriveConfig, deps: GoogleDriveDe
     /** Moves a file to the trash, where its owner can restore it. */
     async trash(ctx: Context, input: { fileId: string }) {
       const i = parse(FileInput, input);
-      return call(ctx, 'files.trash', { method: 'PATCH', path: `/drive/v3/files/${segment(i.fileId)}`, query: { ...allDrives, fields: FILE_FIELDS }, json: { trashed: true } }, DriveFile, { repeatable: true });
+      return call(ctx, 'files.trash', { method: 'PATCH', path: `/drive/v3/files/${pathSegment(i.fileId)}`, query: { ...allDrives, fields: FILE_FIELDS }, json: { trashed: true } }, DriveFile, { repeatable: true });
     },
     /** Deletes a file for good, skipping the trash. */
     async delete(ctx: Context, input: { fileId: string }) {
       const i = parse(FileInput, input);
-      await call(ctx, 'files.delete', { method: 'DELETE', path: `/drive/v3/files/${segment(i.fileId)}`, query: allDrives }, z.unknown());
+      await call(ctx, 'files.delete', { method: 'DELETE', path: `/drive/v3/files/${pathSegment(i.fileId)}`, query: allDrives }, z.unknown());
     },
   };
 
@@ -283,7 +285,7 @@ export function createGoogleDrive(config: GoogleDriveConfig, deps: GoogleDriveDe
         'permissions.create',
         {
           method: 'POST',
-          path: `/drive/v3/files/${segment(i.fileId)}/permissions`,
+          path: `/drive/v3/files/${pathSegment(i.fileId)}/permissions`,
           query: { sendNotificationEmail: i.sendNotificationEmail, emailMessage: i.emailMessage, ...allDrives },
           json: { type: i.type, role: i.role, emailAddress: i.emailAddress, domain: i.domain, allowFileDiscovery: i.allowFileDiscovery, expirationTime: i.expirationTime },
         },
@@ -392,8 +394,4 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw fromZodError(parsed.error, 'Invalid Google Drive input');
   return parsed.data;
-}
-
-function segment(value: string): string {
-  return encodeURIComponent(value);
 }

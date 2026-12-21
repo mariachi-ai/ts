@@ -1,4 +1,4 @@
-import { type Context, fromZodError } from '@mariachi/core';
+import { type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type ErrorCategory, type FailureInfo, type ProviderDeps, type ProviderRequest, type ProviderRequestOptions, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { ASSOCIATION_TYPES } from './associations';
@@ -65,7 +65,7 @@ export function createHubSpot(config: HubspotConfig, deps: HubSpotDeps = {}) {
 
   /** create, get, update and search, the same for contacts, companies and deals. */
   function records(resource: Resource) {
-    const path = `/crm/v3/objects/${resource}`;
+    const path = `/crm/v3/objects/${pathSegment(resource)}`;
     return {
       /**
        * Creates the record. HubSpot takes no idempotency key, so a create retried after HubSpot did it (a timeout,
@@ -78,12 +78,12 @@ export function createHubSpot(config: HubspotConfig, deps: HubSpotDeps = {}) {
       /** One record by its id, with the properties asked for. A record that isn't there fails with `hubspot/not-found`. */
       async get(ctx: Context, input: GetInput) {
         const i = parse(GetInput, input);
-        return call(ctx, `${resource}.get`, { method: 'GET', path: `${path}/${segment(i.id)}`, query: { properties: i.properties?.join(',') } }, CrmObject);
+        return call(ctx, `${resource}.get`, { method: 'GET', path: `${path}/${pathSegment(i.id)}`, query: { properties: i.properties?.join(',') } }, CrmObject);
       },
       /** Sets these properties and leaves the others. `null` clears one. */
       async update(ctx: Context, input: UpdateInput) {
         const i = parse(UpdateInput, input);
-        return call(ctx, `${resource}.update`, { method: 'PATCH', path: `${path}/${segment(i.id)}`, json: { properties: wire(i.properties) } }, CrmObject);
+        return call(ctx, `${resource}.update`, { method: 'PATCH', path: `${path}/${pathSegment(i.id)}`, json: { properties: wire(i.properties) } }, CrmObject);
       },
       /**
        * One page of records matching the filters. Search is limited to five requests a second per account, and a
@@ -165,7 +165,7 @@ export function createHubSpot(config: HubspotConfig, deps: HubSpotDeps = {}) {
       await call(
         ctx,
         'associations.create',
-        { method: 'PUT', path: `/crm/v4/objects/${segment(from.type)}/${segment(from.id)}/associations/default/${segment(to.type)}/${segment(to.id)}` },
+        { method: 'PUT', path: `/crm/v4/objects/${pathSegment(from.type)}/${pathSegment(from.id)}/associations/default/${pathSegment(to.type)}/${pathSegment(to.id)}` },
         z.unknown(),
       );
     },
@@ -175,7 +175,7 @@ export function createHubSpot(config: HubspotConfig, deps: HubSpotDeps = {}) {
       return call(
         ctx,
         'associations.list',
-        { method: 'GET', path: `/crm/v4/objects/${segment(i.from.type)}/${segment(i.from.id)}/associations/${segment(i.toType)}`, query: { limit: i.limit, after: i.after } },
+        { method: 'GET', path: `/crm/v4/objects/${pathSegment(i.from.type)}/${pathSegment(i.from.id)}/associations/${pathSegment(i.toType)}`, query: { limit: i.limit, after: i.after } },
         AssociationPage,
       );
     },
@@ -185,7 +185,7 @@ export function createHubSpot(config: HubspotConfig, deps: HubSpotDeps = {}) {
       await call(
         ctx,
         'associations.delete',
-        { method: 'DELETE', path: `/crm/v4/objects/${segment(from.type)}/${segment(from.id)}/associations/${segment(to.type)}/${segment(to.id)}` },
+        { method: 'DELETE', path: `/crm/v4/objects/${pathSegment(from.type)}/${pathSegment(from.id)}/associations/${pathSegment(to.type)}/${pathSegment(to.id)}` },
         z.unknown(),
       );
     },
@@ -292,8 +292,4 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw fromZodError(parsed.error, 'Invalid HubSpot input');
   return parsed.data;
-}
-
-function segment(value: string): string {
-  return encodeURIComponent(value);
 }

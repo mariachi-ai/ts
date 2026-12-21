@@ -5,9 +5,11 @@
  *   no-process-env       `process.env` outside @mariachi/config (and app entry points, Playwright configs)
  *   no-js-extension      relative imports ending in `.js`
  *   no-controller-service controllers importing from services
+ *   path-segment         a request's path built from a value without `pathSegment` (@mariachi/core)
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { unsafePaths } from './lib/unsafe-paths.mjs';
 
 const roots = process.argv.slice(2).length ? process.argv.slice(2) : ['packages', 'apps', 'integrations'];
 const violations = [];
@@ -20,6 +22,16 @@ const PROCESS_ENV_ALLOWED = [
   /^apps\/[^/]+\/src\/(index|main)\.ts$/,
   /^integrations\/scripts\//,
 ];
+
+// Every package is checked for `path-segment`, a new one included, except these: they call no provider.
+const NOT_CLIENTS = new Set([
+  ...['api-facade', 'cli', 'core', 'create', 'design', 'design-kits', 'explorer', 'motion', 'organizations', 'server', 'tenancy', 'testing'],
+  'storage', // object keys, checked by `normalizeKey`
+]);
+const isClientSource = (rel) => {
+  const [, name, file] = /(?:^|\/)packages\/([^/]+)\/src\/(.+)$/.exec(rel) ?? [];
+  return name !== undefined && !NOT_CLIENTS.has(name) && !/(^|\/)(testing|stand-in-[^/]+|memory)\.ts$/.test(file);
+};
 
 function walk(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -34,7 +46,14 @@ function walk(dir) {
 for (const file of roots.flatMap(walk)) {
   const rel = file.split(path.sep).join('/');
   const isTest = /\.(test|spec|e2e)\.tsx?$/.test(rel) || rel.includes('/test/') || rel.includes('/__tests__/');
-  const lines = fs.readFileSync(file, 'utf8').split('\n');
+  const source = fs.readFileSync(file, 'utf8');
+  const lines = source.split('\n');
+  if (!isTest && isClientSource(rel)) {
+    for (const { line, text } of unsafePaths(source, rel)) {
+      if (lines[line - 1].includes('mariachi-lint-ignore')) continue;
+      violations.push(`${rel}:${line} path-segment: wrap \`${text}\` in pathSegment() from @mariachi/core`);
+    }
+  }
   lines.forEach((line, i) => {
     const loc = `${rel}:${i + 1}`;
     if (line.includes('mariachi-lint-ignore')) return;

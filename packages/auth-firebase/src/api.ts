@@ -1,4 +1,4 @@
-import { AuthError, type Context, fromZodError } from '@mariachi/core';
+import { AuthError, type Context, fromZodError, pathSegment } from '@mariachi/core';
 import {
   type FailureInfo,
   type ProviderDeps,
@@ -76,7 +76,7 @@ export function createFirebaseApi(config: FirebaseApiConfig, deps: FirebaseDeps 
   const projectId = config.projectId;
   const serviceAccount = config.serviceAccountJson ? parseServiceAccount(config.serviceAccountJson, projectId) : undefined;
   const doFetch = deps.fetch ?? fetch;
-  const project = `/projects/${encodeURIComponent(projectId)}`;
+  const project = `/projects/${pathSegment(projectId)}`;
 
   function call<T>(ctx: Context | null, operation: FirebaseOperation, request: Omit<ProviderRequest, 'method'>, schema: z.ZodType<T, z.ZodTypeDef, unknown>): Promise<T> {
     // A call Firebase can't recognise as a repeat (a sign-in, a sign-up, an email sent) is made once. The others are

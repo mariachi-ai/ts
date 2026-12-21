@@ -46,6 +46,7 @@ export class SendGridEmailAdapter implements EmailAdapter {
       method: 'POST',
       headers: { Authorization: `Bearer ${this.config.apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      redirect: 'manual',
     });
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { errors?: Array<{ message?: string }> };

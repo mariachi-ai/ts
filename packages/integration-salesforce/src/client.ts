@@ -1,4 +1,4 @@
-import { ConfigError, type Context, ValidationError, fromZodError } from '@mariachi/core';
+import { ConfigError, type Context, pathSegment, ValidationError, fromZodError } from '@mariachi/core';
 import { type ErrorCategory, type FailureInfo, type HttpMethod, type ProviderDeps, categoryForStatus, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { SalesforceError } from './errors';
@@ -66,7 +66,7 @@ interface Request {
 export function createSalesforce(config: SalesforceConfig, deps: SalesforceDeps = {}) {
   const cfg = configSchema.parse(config);
   const instance = instanceOrigin(cfg.instanceUrl);
-  const api = `/services/data/${apiVersion(cfg.apiVersion)}`;
+  const api = `/services/data/${pathSegment(apiVersion(cfg.apiVersion))}`;
   const server = new URL(instance).host;
 
   function send<T>(ctx: Context, operation: SalesforceOperation, request: Request, schema: z.ZodType<T, z.ZodTypeDef, unknown>, headers: Record<string, string>, failureInBody?: BodyFailure): Promise<T> {
@@ -110,7 +110,7 @@ export function createSalesforce(config: SalesforceConfig, deps: SalesforceDeps 
   }
 
   function sobject<C extends z.ZodTypeAny, R extends z.ZodTypeAny>(name: string, resource: 'contacts' | 'accounts' | 'opportunities' | 'leads', create: C, record: R) {
-    const path = `${api}/sobjects/${name}`;
+    const path = `${api}/sobjects/${pathSegment(name)}`;
     return {
       /** Creates one record and returns its `id`. Salesforce takes no idempotency key: a create retried after a timeout can make two. */
       async create(ctx: Context, fields: z.input<C>): Promise<SaveResult> {
@@ -120,17 +120,17 @@ export function createSalesforce(config: SalesforceConfig, deps: SalesforceDeps 
       /** One record by id, with all its fields or only `fields`. */
       async get(ctx: Context, input: z.input<typeof GetInput>): Promise<z.output<R>> {
         const i = parse(GetInput, input);
-        return call(ctx, `${resource}.get`, { method: 'GET', path: `${path}/${i.id}`, query: { fields: i.fields?.join(',') } }, record);
+        return call(ctx, `${resource}.get`, { method: 'GET', path: `${path}/${pathSegment(i.id)}`, query: { fields: i.fields?.join(',') } }, record);
       },
       /** Sets the given fields; the others are left as they are. A field set to `null` is cleared. */
       async update(ctx: Context, input: z.input<typeof UpdateInput>): Promise<void> {
         const i = parse(UpdateInput, input);
-        await call(ctx, `${resource}.update`, { method: 'PATCH', path: `${path}/${i.id}`, json: i.fields }, z.unknown());
+        await call(ctx, `${resource}.update`, { method: 'PATCH', path: `${path}/${pathSegment(i.id)}`, json: i.fields }, z.unknown());
       },
       /** Moves the record to the Recycle Bin. */
       async delete(ctx: Context, input: z.input<typeof DeleteInput>): Promise<void> {
         const i = parse(DeleteInput, input);
-        await call(ctx, `${resource}.delete`, { method: 'DELETE', path: `${path}/${i.id}` }, z.unknown());
+        await call(ctx, `${resource}.delete`, { method: 'DELETE', path: `${path}/${pathSegment(i.id)}` }, z.unknown());
       },
       /**
        * Creates or updates the record whose External ID field `externalIdField` is `externalId`, and says which
@@ -138,7 +138,7 @@ export function createSalesforce(config: SalesforceConfig, deps: SalesforceDeps 
        */
       async upsert(ctx: Context, input: z.input<typeof UpsertInput>): Promise<UpsertResult> {
         const i = parse(UpsertInput, input);
-        return call(ctx, `${resource}.upsert`, { method: 'PATCH', path: `${path}/${i.externalIdField}/${encodeURIComponent(i.externalId)}`, json: i.fields }, UpsertResult);
+        return call(ctx, `${resource}.upsert`, { method: 'PATCH', path: `${path}/${pathSegment(i.externalIdField)}/${pathSegment(i.externalId)}`, json: i.fields }, UpsertResult);
       },
     };
   }
@@ -186,7 +186,7 @@ export function createSalesforce(config: SalesforceConfig, deps: SalesforceDeps 
    */
   async function composite(ctx: Context, requests: CompositeRequest[]): Promise<CompositeSubresponse[]> {
     const rs = parse(CompositeInput, requests);
-    const compositeRequest = rs.map((r) => ({ method: r.method, url: `${api}/${r.path}`, referenceId: r.referenceId, ...(r.body ? { body: r.body } : {}) }));
+    const compositeRequest = rs.map((r) => ({ method: r.method, url: `${api}/${r.path}`, referenceId: r.referenceId, ...(r.body ? { body: r.body } : {}) })); // mariachi-lint-ignore path-segment: a whole path, checked by CompositeInput
     return call(ctx, 'composite.execute', { method: 'POST', path: `${api}/composite`, json: { allOrNone: true, compositeRequest } }, CompositeResponse, compositeFailure).then((r) => r.compositeResponse);
   }
 

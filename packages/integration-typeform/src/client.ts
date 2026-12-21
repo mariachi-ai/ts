@@ -1,4 +1,4 @@
-import { type Context, fromZodError } from '@mariachi/core';
+import { type Context, fromZodError, pathSegment } from '@mariachi/core';
 import { type FailureInfo, type ProviderDeps, type ProviderRequest, mappedFailure, providerRequest } from '@mariachi/integrations';
 import { z } from 'zod';
 import { TypeformError } from './errors';
@@ -55,7 +55,7 @@ export function createTypeform(config: TypeformConfig, deps: TypeformDeps = {}) 
     /** One form, with its fields (each with its `ref`) and hidden fields. */
     async get(ctx: Context, input: FormIdInput) {
       const { formId } = parse(FormIdInput, input);
-      return call(ctx, 'forms.get', { method: 'GET', path: `/forms/${segment(formId)}` }, Form);
+      return call(ctx, 'forms.get', { method: 'GET', path: `/forms/${pathSegment(formId)}` }, Form);
     },
   };
 
@@ -68,7 +68,7 @@ export function createTypeform(config: TypeformConfig, deps: TypeformDeps = {}) 
         'responses.list',
         {
           method: 'GET',
-          path: `/forms/${segment(i.formId)}/responses`,
+          path: `/forms/${pathSegment(i.formId)}/responses`,
           query: { page_size: i.pageSize, since: i.since, until: i.until, after: i.after, before: i.before, completed: i.completed },
         },
         ResponsePage,
@@ -98,16 +98,16 @@ export function createTypeform(config: TypeformConfig, deps: TypeformDeps = {}) 
     async put(ctx: Context, input: PutWebhookInput) {
       const i = parse(PutWebhookInput, input);
       if (!cfg.webhookSecret) throw new TypeformError('typeform/no-webhook-secret', 'Set the webhook secret (TYPEFORM_WEBHOOK_SECRET) before making a webhook', { category: 'invalid-request' });
-      return call(ctx, 'webhooks.put', { method: 'PUT', path: `/forms/${segment(i.formId)}/webhooks/${segment(i.tag)}`, json: { url: i.url, enabled: i.enabled, secret: cfg.webhookSecret, verify_ssl: true } }, Webhook);
+      return call(ctx, 'webhooks.put', { method: 'PUT', path: `/forms/${pathSegment(i.formId)}/webhooks/${pathSegment(i.tag)}`, json: { url: i.url, enabled: i.enabled, secret: cfg.webhookSecret, verify_ssl: true } }, Webhook);
     },
     /** The form's webhooks, without their signing secrets. */
     async list(ctx: Context, input: FormIdInput) {
       const { formId } = parse(FormIdInput, input);
-      return call(ctx, 'webhooks.list', { method: 'GET', path: `/forms/${segment(formId)}/webhooks` }, WebhookList).then((r) => r.items);
+      return call(ctx, 'webhooks.list', { method: 'GET', path: `/forms/${pathSegment(formId)}/webhooks` }, WebhookList).then((r) => r.items);
     },
     async delete(ctx: Context, input: WebhookTagInput) {
       const { formId, tag } = parse(WebhookTagInput, input);
-      return call(ctx, 'webhooks.delete', { method: 'DELETE', path: `/forms/${segment(formId)}/webhooks/${segment(tag)}` }, z.unknown()).then(() => undefined);
+      return call(ctx, 'webhooks.delete', { method: 'DELETE', path: `/forms/${pathSegment(formId)}/webhooks/${pathSegment(tag)}` }, z.unknown()).then(() => undefined);
     },
   };
 
@@ -127,8 +127,4 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw fromZodError(parsed.error, 'Invalid Typeform input');
   return parsed.data;
-}
-
-function segment(value: string): string {
-  return encodeURIComponent(value);
 }

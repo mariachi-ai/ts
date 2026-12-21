@@ -1,3 +1,4 @@
+import { localProvider } from '@mariachi/integrations/testing';
 import { describe, expect, it } from 'vitest';
 import { goTrueVerifiedEmail } from './verified-email';
 
@@ -100,6 +101,19 @@ describe('goTrueVerifiedEmail', () => {
       await expect(read(claims)).rejects.toMatchObject({ code: 'auth/user-lookup-failed' });
       expect(server.paths()).toEqual(['/settings', '/settings']);
     }
+  });
+
+  it('fails when a read with the key is redirected, and sends nothing to where it points', async () => {
+    const elsewhere = await localProvider(() => ({ json: { mailer_autoconfirm: false } }));
+    for (const location of [`${elsewhere.url}/settings`, '/moved']) {
+      const server = await localProvider(() => ({ status: 307, text: '', headers: { location } }));
+      const read = goTrueVerifiedEmail({ url: server.url, serviceKey: 'k' });
+      await expect(read(withClaims({ sub: ADA, email: 'ada@example.com' }))).rejects.toMatchObject({ code: 'auth/user-lookup-failed' });
+      expect(server.requests.map((r) => r.path)).toEqual(['/settings']);
+      await server.close();
+    }
+    expect(elsewhere.requests).toEqual([]);
+    await elsewhere.close();
   });
 
   it('says it cannot answer when the token does not say and there is no key to look it up', async () => {

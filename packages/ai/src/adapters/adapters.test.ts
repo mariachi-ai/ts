@@ -183,3 +183,29 @@ describe('createAI', () => {
     expect(() => createAI({ adapter: 'nope' })).toThrow(/Unknown adapter/);
   });
 });
+
+describe('a redirect', () => {
+  const adapters = (fetch: typeof globalThis.fetch) => [
+    new AnthropicAdapter({ apiKey: 'anthropic-key', baseURL: 'https://gateway.example', fetch }),
+    new AnthropicAdapter({ apiKey: 'anthropic-key', baseURL: 'https://gateway.example', fetch, allowBetaHeaders: true }),
+    new OpenAIAdapter({ apiKey: 'openai-key', baseURL: 'https://gateway.example/v1', defaultModel: 'm', fetch }),
+    new GoogleAdapter({ apiKey: 'google-key', baseURL: 'https://gateway.example/v1beta', defaultModel: 'gemini-test', fetch }),
+  ];
+
+  it('is refused, not followed, by every adapter, on generate and on stream', async () => {
+    const asked: Array<RequestInit['redirect'] | undefined> = [];
+    const fetch: typeof globalThis.fetch = async (_input, init) => {
+      asked.push(init?.redirect);
+      return new Response(null, { status: 307, headers: { location: 'https://elsewhere.example/v1/messages' } });
+    };
+    for (const adapter of adapters(fetch)) {
+      await expect(adapter.generate(hi)).rejects.toMatchObject({ code: 'ai/redirected', metadata: { status: 307 } });
+      const stream = async () => {
+        for await (const _ of adapter.stream(hi)) void _;
+      };
+      await expect(stream()).rejects.toMatchObject({ code: 'ai/redirected' });
+    }
+    // One request per call, each asking fetch not to follow: nothing went to where the redirect pointed
+    expect(asked).toEqual(Array(8).fill('manual'));
+  });
+});

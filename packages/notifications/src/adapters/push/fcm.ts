@@ -1,4 +1,4 @@
-import { NotificationError } from '@mariachi/core';
+import { NotificationError, pathSegment } from '@mariachi/core';
 import type { PushAdapter } from '../../types';
 
 export interface FcmPushConfig {
@@ -15,14 +15,15 @@ export class FcmPushAdapter implements PushAdapter {
   async send(token: string, title: string, body: string, data?: Record<string, string>): Promise<{ id: string }> {
     const accessToken = typeof this.config.accessToken === 'function' ? await this.config.accessToken() : this.config.accessToken;
     const res = await (this.config.fetch ?? fetch)(
-      `https://fcm.googleapis.com/v1/projects/${this.config.projectId}/messages:send`,
+      `https://fcm.googleapis.com/v1/projects/${pathSegment(this.config.projectId)}/messages:send`,
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: { token, notification: { title, body }, data } }),
+        redirect: 'manual',
       },
     );
-    const payload = (await res.json()) as { name?: string; error?: { message?: string } };
+    const payload = (await res.json().catch(() => ({}))) as { name?: string; error?: { message?: string } };
     if (!res.ok || !payload.name) {
       throw new NotificationError('notifications/push-send-failed', payload.error?.message ?? `FCM responded ${res.status}`);
     }

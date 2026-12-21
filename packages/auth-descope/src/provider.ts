@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from 'jose';
-import { AuthError, isReservedTenantId } from '@mariachi/core';
+import { AuthError, isReservedTenantId, pathSegment } from '@mariachi/core';
 import type { AuthProvider, AuthWebhookHandler, ResolvedIdentity } from '@mariachi/auth';
 import { provider } from './generated';
 
@@ -83,10 +83,10 @@ export class DescopeAuthProvider implements AuthProvider {
   ) {
     if (!config.projectId) throw new AuthError('auth/invalid-config', 'Descope: `projectId` is required');
     const base = descopeBase(config.baseUrl);
-    this.issuers = config.issuer ? [config.issuer].flat() : [`${base}/v1/apps/${config.projectId}`, `${base}/${config.projectId}`, config.projectId];
+    this.issuers = config.issuer ? [config.issuer].flat() : [`${base}/v1/apps/${config.projectId}`, `${base}/${config.projectId}`, config.projectId]; // mariachi-lint-ignore path-segment: the token's issuer, compared as it is and never requested
     this.jwks =
       jwks ??
-      createRemoteJWKSet(new URL(config.jwksUrl ?? `${base}/${encodeURIComponent(config.projectId)}/.well-known/jwks.json`), {
+      createRemoteJWKSet(new URL(config.jwksUrl ?? `${base}/${pathSegment(config.projectId)}/.well-known/jwks.json`), {
         cacheMaxAge: config.jwksCacheMaxAgeMs ?? 600_000,
         cooldownDuration: config.jwksCooldownMs ?? 30_000,
       });

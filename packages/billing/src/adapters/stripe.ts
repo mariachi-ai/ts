@@ -1,5 +1,5 @@
 import type Stripe from 'stripe';
-import { BillingError, loadOptionalPeer } from '@mariachi/core';
+import { BillingError, loadOptionalPeer, pathSegment, ValidationError } from '@mariachi/core';
 
 type StripeConstructor = typeof import('stripe').default;
 
@@ -141,6 +141,12 @@ export function meterEventAlreadyReceived(error: unknown): boolean {
   return e.statusCode === 400 && invalidRequest && /already exists with identifier/i.test(e.message ?? '');
 }
 
+/** The SDK puts the id into the path and encodes it, but takes `.` and `..`. */
+function checkedId(id: string): string {
+  pathSegment(id);
+  return id;
+}
+
 export class StripeAdapter implements BillingAdapter {
   readonly name = 'stripe';
   private readonly stripe: Stripe;
@@ -170,7 +176,7 @@ export class StripeAdapter implements BillingAdapter {
     try {
       return await fn();
     } catch (err) {
-      throw mapStripeError(err, operation);
+      throw err instanceof ValidationError ? err : mapStripeError(err, operation);
     }
   }
 
@@ -187,21 +193,21 @@ export class StripeAdapter implements BillingAdapter {
 
   async getCustomer(id: string): Promise<Customer | null> {
     try {
-      const customer = await this.stripe.customers.retrieve(id);
+      const customer = await this.stripe.customers.retrieve(checkedId(id));
       return customer.deleted ? null : mapCustomer(customer);
     } catch (err) {
       if (isMissing(err)) return null;
-      throw mapStripeError(err, 'getCustomer');
+      throw err instanceof ValidationError ? err : mapStripeError(err, 'getCustomer');
     }
   }
 
   async updateCustomer(id: string, patch: { email?: string; name?: string; metadata?: Record<string, string> }): Promise<Customer> {
-    return this.call('updateCustomer', async () => mapCustomer(await this.stripe.customers.update(id, patch)));
+    return this.call('updateCustomer', async () => mapCustomer(await this.stripe.customers.update(checkedId(id), patch)));
   }
 
   async createSubscription(input: CreateSubscriptionInput, opts: IdempotencyOptions = {}): Promise<Subscription> {
     return this.call('createSubscription', async () => {
-      const customer = await this.stripe.customers.retrieve(input.customerId);
+      const customer = await this.stripe.customers.retrieve(checkedId(input.customerId));
       const tenantId = customer.deleted ? undefined : customer.metadata?.tenantId;
       const sub = await this.stripe.subscriptions.create(
         {
@@ -220,10 +226,10 @@ export class StripeAdapter implements BillingAdapter {
 
   async updateSubscription(id: string, patch: UpdateSubscriptionInput, opts: IdempotencyOptions = {}): Promise<Subscription> {
     return this.call('updateSubscription', async () => {
-      const current = await this.stripe.subscriptions.retrieve(id);
+      const current = await this.stripe.subscriptions.retrieve(checkedId(id));
       const items = itemChanges(current, patch);
       const sub = await this.stripe.subscriptions.update(
-        id,
+        checkedId(id),
         {
           items: items?.length ? items : undefined,
           proration_behavior: patch.prorationBehavior,
@@ -238,7 +244,7 @@ export class StripeAdapter implements BillingAdapter {
 
   async previewSubscriptionChange(id: string, patch: UpdateSubscriptionInput): Promise<SubscriptionChangePreview> {
     return this.call('previewSubscriptionChange', async () => {
-      const current = await this.stripe.subscriptions.retrieve(id);
+      const current = await this.stripe.subscriptions.retrieve(checkedId(id));
       const items = itemChanges(current, patch);
       const behavior = patch.prorationBehavior ?? 'create_prorations';
       const prorationDate = patch.prorationDate ?? new Date();
@@ -267,22 +273,22 @@ export class StripeAdapter implements BillingAdapter {
     return this.call('cancelSubscription', async () =>
       mapSubscription(
         options.atPeriodEnd
-          ? await this.stripe.subscriptions.update(id, { cancel_at_period_end: true })
-          : await this.stripe.subscriptions.cancel(id),
+          ? await this.stripe.subscriptions.update(checkedId(id), { cancel_at_period_end: true })
+          : await this.stripe.subscriptions.cancel(checkedId(id)),
       ),
     );
   }
 
   async pauseSubscription(id: string): Promise<Subscription> {
     return this.call('pauseSubscription', async () =>
-      mapSubscription(await this.stripe.subscriptions.update(id, { pause_collection: { behavior: 'mark_uncollectible' } })),
+      mapSubscription(await this.stripe.subscriptions.update(checkedId(id), { pause_collection: { behavior: 'mark_uncollectible' } })),
     );
   }
 
   async resumeSubscription(id: string): Promise<Subscription> {
     return this.call('resumeSubscription', async () =>
       mapSubscription(
-        await this.stripe.subscriptions.update(id, {
+        await this.stripe.subscriptions.update(checkedId(id), {
           cancel_at_period_end: false,
           pause_collection: '',
         }),
@@ -292,10 +298,10 @@ export class StripeAdapter implements BillingAdapter {
 
   async getSubscription(id: string): Promise<Subscription | null> {
     try {
-      return mapSubscription(await this.stripe.subscriptions.retrieve(id));
+      return mapSubscription(await this.stripe.subscriptions.retrieve(checkedId(id)));
     } catch (err) {
       if (isMissing(err)) return null;
-      throw mapStripeError(err, 'getSubscription');
+      throw err instanceof ValidationError ? err : mapStripeError(err, 'getSubscription');
     }
   }
 
@@ -311,7 +317,7 @@ export class StripeAdapter implements BillingAdapter {
 
   async createCharge(input: CreateChargeInput, opts: IdempotencyOptions = {}): Promise<Charge> {
     return this.call('createCharge', async () => {
-      const customer = await this.stripe.customers.retrieve(input.customerId);
+      const customer = await this.stripe.customers.retrieve(checkedId(input.customerId));
       const tenantId = customer.deleted ? undefined : customer.metadata?.tenantId;
       const pi = await this.stripe.paymentIntents.create(
         {
@@ -347,7 +353,7 @@ export class StripeAdapter implements BillingAdapter {
 
   async createCheckoutSession(input: CreateCheckoutInput, opts: IdempotencyOptions = {}): Promise<CheckoutSession> {
     return this.call('createCheckoutSession', async () => {
-      const customer = await this.stripe.customers.retrieve(input.customerId);
+      const customer = await this.stripe.customers.retrieve(checkedId(input.customerId));
       const tenantId = customer.deleted ? undefined : customer.metadata?.tenantId;
       const metadata = { ...input.metadata, ...(tenantId ? { tenantId } : {}) };
       const session = await this.stripe.checkout.sessions.create(
@@ -424,7 +430,7 @@ export class StripeAdapter implements BillingAdapter {
 
   async getCreditBalance(customerId: string, currency?: string): Promise<CreditBalance> {
     return this.call('getCreditBalance', async () => {
-      const customer = await this.stripe.customers.retrieve(customerId, { expand: ['invoice_credit_balance'] });
+      const customer = await this.stripe.customers.retrieve(checkedId(customerId), { expand: ['invoice_credit_balance'] });
       if (customer.deleted) throw new BillingError('billing/not-found', `Customer ${customerId} was deleted`);
       const cur = (currency ?? customer.currency ?? 'usd').toLowerCase();
       // Stripe balances are negative for credit; invoice_credit_balance is positive for credit.
@@ -438,7 +444,7 @@ export class StripeAdapter implements BillingAdapter {
   async adjustCreditBalance(customerId: string, amount: number, currency: string, description?: string, opts: IdempotencyOptions = {}): Promise<CreditBalance> {
     await this.call('adjustCreditBalance', () =>
       this.stripe.customers.createBalanceTransaction(
-        customerId,
+        checkedId(customerId),
         { amount: -Math.round(amount), currency: currency.toLowerCase(), description },
         { idempotencyKey: opts.idempotencyKey },
       ),
